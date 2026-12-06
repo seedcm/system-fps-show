@@ -109,8 +109,10 @@ Merged two-line mode (focus on top shown):
 
 - **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
 - **Focus row items**: name, PID, CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
-- **Merge toggle**: merge both rows into one stacked widget, hide the focus bar, and choose global-on-top or focus-on-top. Merged mode compresses the font to fit the bar height.
-- **Two independent rows**: left and right rows each have their own item visibility, gap, font size and UI refresh; the header follows the current dock as “Left row · Focus row” or “Right row · Global row”.
+- **Merge toggle**: merge both rows into one stacked widget, hide the focus bar, and choose global-on-top or focus-on-top. Merged mode immediately switches the menu to shared appearance (one gap/font/refresh for both rows) and compresses line height to fit the bar.
+- **Row switches**: the focus row and global row can be independently turned off; in merged mode only that row disappears and the other remains.
+- **Split mode**: left and right rows each have their own item visibility, gap, font size and UI refresh. Merged mode uses one shared appearance so both rows stay consistent.
+- **Row switches**: each row has its own “Show focus row / Show global row” switch.
 - **Gap / font / UI refresh**: stored per row; when font size is unset it follows the bar font (`Style.font.body`, currently 14 px); UI refresh only controls how often the plugin reads `state.json`, while the daemon still samples at 500 ms.
 - **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.
 

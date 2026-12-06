@@ -16,6 +16,8 @@ BarWidget {
   property bool infoOpen: false
   property bool settingsOpen: false
   property double clockNow: Date.now()
+  property var mergedState: null
+  property var mergedOrderState: null
 
   property var globalEntry: ({})
   property var focusEntry: ({})
@@ -41,16 +43,27 @@ BarWidget {
   readonly property real focusCpuValue: fresh && isNum(cpu.process_percent) ? Number(cpu.process_percent) : -1
   readonly property real focusGpuValue: fresh && isNum(gpu.process_percent) ? Number(gpu.process_percent) : -1
 
+  readonly property bool rowVisible: showFlag(globalEntry, "rowVisible")
+  readonly property bool focusRowVisible: showFlag(focusEntry, "rowVisible")
   readonly property bool merged: {
+    if (mergedState !== null) return mergedState
     var value = root.setting("merged", false)
     return value === true || String(value).toLowerCase() === "true"
   }
-  readonly property string mergedOrder: String(root.setting("mergedOrder", "globalTop"))
-  readonly property int mergedRowHeight: Math.max(12, Math.floor((barSize - 2) / 2))
-  readonly property int mergedGlobalFont: Math.max(8, Math.min(mergedRowHeight - 2, rowFont("global")))
-  readonly property int mergedFocusFont: Math.max(8, Math.min(mergedRowHeight - 2, rowFont("focus")))
+  readonly property string mergedOrder: mergedOrderState !== null
+    ? mergedOrderState
+    : String(root.setting("mergedOrder", "globalTop"))
+  readonly property int mergedRowHeight: Math.max(12, Math.floor(barSize / 2))
+  readonly property int mergedGlobalFont: Math.max(8, Math.min(16, rowFont("global")))
+  readonly property int mergedFocusFont: Math.max(8, Math.min(16, rowFont("focus")))
   readonly property real mergedGlobalScale: mergedGlobalFont / 14
   readonly property real mergedFocusScale: mergedFocusFont / 14
+  readonly property bool mergedVisible: merged && (rowVisible || focusRowVisible)
+  readonly property int mergedRows: (rowVisible ? 1 : 0) + (focusRowVisible ? 1 : 0)
+  readonly property int mergedGlobalY: !rowVisible || !focusRowVisible ? 0
+    : (mergedOrder === "focusTop" ? mergedRowHeight : 0)
+  readonly property int mergedFocusY: !focusRowVisible || !rowVisible ? 0
+    : (mergedOrder === "focusTop" ? 0 : mergedRowHeight)
 
   readonly property bool showFocusName: showFlag(focusEntry, "showName")
   readonly property bool showFocusPid: showFlag(focusEntry, "showPid")
@@ -101,6 +114,8 @@ BarWidget {
     || (warnTemp > 0 && isNum(disk.temperature_c) && Number(disk.temperature_c) >= warnTemp)
   readonly property bool warnGlobalNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
 
+  readonly property bool showGlobalRow: showFlag(globalEntry, "rowVisible")
+  readonly property bool showFocusRow: showFlag(focusEntry, "rowVisible")
   readonly property bool showCpu: showFlag(globalEntry, "showCpu")
   readonly property bool showGpu: showFlag(globalEntry, "showGpu")
   readonly property bool showDisk: showFlag(globalEntry, "showDisk")
@@ -122,8 +137,12 @@ BarWidget {
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  implicitWidth: root.merged ? mergedStack.width + Style.space(14) : metrics.width + Style.space(14)
-  implicitHeight: barSize
+  implicitWidth: root.merged
+    ? (root.mergedVisible ? mergedStack.width + Style.space(14) : 0)
+    : (root.rowVisible ? metrics.width + Style.space(14) : 0)
+  implicitHeight: root.merged
+    ? (root.mergedVisible ? barSize : 0)
+    : (root.rowVisible ? barSize : 0)
 
   function isNum(value) {
     return value !== null && value !== undefined && !isNaN(Number(value))
@@ -309,11 +328,18 @@ BarWidget {
   }
 
   function setMerged(value) {
+    mergedState = value
+    if (value) {
+      setSharedNumber("fontSize", rowNumber("global", "fontSize", 0))
+      setSharedNumber("gap", rowGap("global"))
+      setSharedNumber("refreshMs", rowRefresh("global"))
+    }
     setFlag("global", "merged", value)
     setFlag("focus", "barHidden", value)
   }
 
   function setMergedOrder(value) {
+    mergedOrderState = value
     globalEntry = copyEntry(globalEntry, "mergedOrder", value)
     runBarSet("seedcm.system-fps-show-global", "mergedOrder", value, false)
   }
@@ -405,6 +431,7 @@ BarWidget {
   function openSettings() {
     settingsOpen = true
     infoOpen = false
+
   }
 
   function close() {
@@ -456,7 +483,7 @@ BarWidget {
   Row {
     id: metrics
     anchors.centerIn: parent
-    visible: !root.merged
+    visible: !root.merged && root.rowVisible
     spacing: root.gapPx
 
     BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
@@ -470,13 +497,14 @@ BarWidget {
   Item {
     id: mergedStack
     anchors.centerIn: parent
-    visible: root.merged
+    visible: root.merged && root.mergedVisible
     width: Math.max(mergedGlobalRow.implicitWidth, mergedFocusRow.implicitWidth)
-    height: root.mergedRowHeight * 2
+    height: root.mergedRowHeight * root.mergedRows
 
     Row {
       id: mergedGlobalRow
-      y: root.mergedOrder === "focusTop" ? root.mergedRowHeight : 0
+      y: root.mergedGlobalY
+      visible: root.rowVisible
       height: root.mergedRowHeight
       spacing: root.rowGap("global")
 
@@ -490,7 +518,8 @@ BarWidget {
 
     Row {
       id: mergedFocusRow
-      y: root.mergedOrder === "focusTop" ? 0 : root.mergedRowHeight
+      y: root.mergedFocusY
+      visible: root.focusRowVisible
       height: root.mergedRowHeight
       spacing: root.rowGap("focus")
 
@@ -648,6 +677,7 @@ BarWidget {
         width: parent.width
         spacing: Style.space(1)
 
+        CheckRow { width: parent.width; label: strings.t("showFocusRow"); checked: root.showFocusRow; onToggled: root.setFlag("focus", "rowVisible", !root.showFocusRow) }
         CheckRow { width: parent.width; label: strings.t("showName"); checked: root.showFocusFlag("showName"); onToggled: root.setFlag("focus", "showName", !root.showFocusFlag("showName")) }
         CheckRow { width: parent.width; label: strings.t("showPid"); checked: root.showFocusFlag("showPid"); onToggled: root.setFlag("focus", "showPid", !root.showFocusFlag("showPid")) }
         CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showFocusFlag("showCpu"); onToggled: root.setFlag("focus", "showCpu", !root.showFocusFlag("showCpu")) }
@@ -657,6 +687,7 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("gap")
         value: String(root.rowGap("focus"))
         onDecrease: root.setRowNumber("focus", "gap", Math.max(0, root.rowGap("focus") - 2))
@@ -664,6 +695,7 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("fontSize")
         value: String(root.rowFont("focus"))
         onDecrease: root.setRowNumber("focus", "fontSize", Math.max(9, root.rowFont("focus") - 1))
@@ -671,6 +703,7 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("refresh")
         value: String(root.rowRefresh("focus")) + " ms"
         onDecrease: root.setRowNumber("focus", "refreshMs", root.previousRefresh(root.rowRefresh("focus")))
@@ -690,6 +723,7 @@ BarWidget {
         width: parent.width
         spacing: Style.space(1)
 
+        CheckRow { width: parent.width; label: strings.t("showGlobalRow"); checked: root.showGlobalRow; onToggled: root.setFlag("global", "rowVisible", !root.showGlobalRow) }
         CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showCpu; onToggled: root.setFlag("global", "showCpu", !root.showCpu) }
         CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showGpu; onToggled: root.setFlag("global", "showGpu", !root.showGpu) }
         CheckRow { width: parent.width; label: strings.t("showDisk"); checked: root.showDisk; onToggled: root.setFlag("global", "showDisk", !root.showDisk) }
@@ -699,6 +733,7 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("gap")
         value: String(root.rowGap("global"))
         onDecrease: root.setRowNumber("global", "gap", Math.max(0, root.rowGap("global") - 2))
@@ -706,6 +741,7 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("fontSize")
         value: String(root.rowFont("global"))
         onDecrease: root.setRowNumber("global", "fontSize", Math.max(9, root.rowFont("global") - 1))
@@ -713,10 +749,45 @@ BarWidget {
       }
 
       Stepper {
+        visible: !root.merged
         label: strings.t("refresh")
         value: String(root.rowRefresh("global")) + " ms"
         onDecrease: root.setRowNumber("global", "refreshMs", root.previousRefresh(root.rowRefresh("global")))
         onIncrease: root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global")))
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        visible: root.merged
+        text: strings.t("mergedView")
+        color: Qt.darker(root.uiFg, 1.4)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+
+      Stepper {
+        visible: root.merged
+        label: strings.t("gap")
+        value: String(root.rowGap("global"))
+        onDecrease: root.setSharedNumber("gap", Math.max(0, root.rowGap("global") - 2))
+        onIncrease: root.setSharedNumber("gap", Math.min(24, root.rowGap("global") + 2))
+      }
+
+      Stepper {
+        visible: root.merged
+        label: strings.t("fontSize")
+        value: String(root.rowFont("global"))
+        onDecrease: root.setSharedNumber("fontSize", Math.max(9, root.rowFont("global") - 1))
+        onIncrease: root.setSharedNumber("fontSize", Math.min(16, root.rowFont("global") + 1))
+      }
+
+      Stepper {
+        visible: root.merged
+        label: strings.t("refresh")
+        value: String(root.rowRefresh("global")) + " ms"
+        onDecrease: root.setSharedNumber("refreshMs", root.previousRefresh(root.rowRefresh("global")))
+        onIncrease: root.setSharedNumber("refreshMs", root.nextRefresh(root.rowRefresh("global")))
       }
 
       Row {

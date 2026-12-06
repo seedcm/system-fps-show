@@ -31,5 +31,8 @@
   "noWindow": "无焦点窗口",
   "mergeRows": "合并为上下两行",
   "globalTop": "整机行在上",
-  "focusTop": "焦点行在上"
+  "focusTop": "焦点行在上",
+  "showFocusRow": "显示焦点行",
+  "showGlobalRow": "显示整机行",
+  "mergedView": "合并外观（两行共用）"
 }

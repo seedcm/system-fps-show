@@ -31,5 +31,8 @@
   "noWindow": "No focused window",
   "mergeRows": "Merge into two stacked rows",
   "globalTop": "Global row on top",
-  "focusTop": "Focus row on top"
+  "focusTop": "Focus row on top",
+  "showFocusRow": "Show focus row",
+  "showGlobalRow": "Show global row",
+  "mergedView": "Merged appearance (shared by both rows)"
 }

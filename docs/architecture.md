@@ -56,7 +56,8 @@
 ## 顶栏呈现与告警
 
 - 两个独立插件：右上 `seedcm.system-fps-show-global` 显示整机 CPU / GPU / 磁盘 / 内存 / 网络 / 分辨率；左下 `seedcm.system-fps-show` 显示可选的焦点名称/PID，以及焦点进程 CPU + CPU 温度、GPU + GPU 温度、网络、实时 FPS。
-- 整机插件支持 `merged` 合并模式：用一个组件上下显示整机行和焦点行，`mergedOrder` 决定 `globalTop` / `focusTop`；焦点插件通过 `barHidden` 隐藏自己的栏项，但仍保留全屏 Overlay。合并时字号按栏高自动压缩。
+- 整机插件支持 `merged` 合并模式：用一个组件上下显示整机行和焦点行，`mergedOrder` 决定 `globalTop` / `focusTop`；焦点插件通过 `barHidden` 隐藏自己的栏项，但仍保留全屏 Overlay。合并时设置菜单立即切换为共享外观，字号可生效到 16 px，行高压缩到栏高内。
+- 两个插件各有 `rowVisible`：关闭后整行隐藏（合并模式下只隐藏对应那一行）；设置菜单同时提供“显示焦点行 / 显示整机行”开关。
 - 各列使用固定宽度（随字号按比例缩放），默认字号为 `Style.font.body`，与菜单栏一致；数值变化不会引起布局抖动，两个插件互不挤压。
 - 显示设置按行独立写在各自 shell.json 条目：`showCpu` / `showGpu` / `showDisk` / `showMem` / `showNet` / `showRes`（整机）或 `showCpu` / `showGpu` / `showNet` / `showFps`（焦点），以及每行独立的 `gap`、`fontSize`、`refreshMs`。设置菜单通过 `omarchy bar set` 写入；停靠通过 `omarchy bar move` 调整。
 - 左键任意一行由整机插件打开系统概览；右键打开共享设置菜单。焦点插件的左/右键通过 `omarchy-shell seedcm.system-fps-show-global openInfo/openSettings` 转发。

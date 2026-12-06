@@ -117,10 +117,15 @@ BarWidget {
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
+  readonly property bool rowVisible: {
+    var value = root.setting("rowVisible", true)
+    return value !== false && String(value).toLowerCase() !== "false"
+  }
   readonly property bool barHidden: {
     var value = root.setting("barHidden", false)
     return value === true || String(value).toLowerCase() === "true"
   }
+  readonly property bool barShown: !barHidden && rowVisible
   readonly property bool showName: settingBool("showName")
   readonly property bool showPid: settingBool("showPid")
   readonly property bool showCpu: settingBool("showCpu")
@@ -143,8 +148,8 @@ BarWidget {
     return value !== false && String(value) !== "false"
   }
 
-  implicitWidth: barHidden ? 0 : barContent.width + Style.space(14)
-  implicitHeight: barHidden ? 0 : barSize
+  implicitWidth: barShown ? barContent.width + Style.space(14) : 0
+  implicitHeight: barShown ? barSize : 0
 
   function isNum(value) {
     return value !== null && value !== undefined && !isNaN(Number(value))
@@ -555,7 +560,7 @@ BarWidget {
   Item {
     id: barContent
     anchors.centerIn: parent
-    visible: !root.barHidden
+    visible: root.barShown
     width: barMetrics.width
     height: barMetrics.height
     opacity: mouseArea.pressed ? 0.55 : 1
@@ -572,7 +577,7 @@ BarWidget {
   MouseArea {
     id: mouseArea
     anchors.fill: parent
-    enabled: !root.barHidden
+    enabled: root.barShown
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
@@ -589,7 +594,7 @@ BarWidget {
 
   PanelWindow {
     id: fullscreenOverlay
-    visible: root.underFullscreen
+    visible: root.underFullscreen && root.rowVisible
     screen: root.QsWindow.window ? root.QsWindow.window.screen : null
     color: "transparent"
     WlrLayershell.namespace: "system-fps-overlay"
