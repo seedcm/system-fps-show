@@ -545,8 +545,21 @@ BarWidget {
 
   function exitShortcutHelp() {
     shortcutHelpOpen = false
-    if (root.bar)
-      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+  }
+
+  function activateShortcut(action) {
+    shortcutHelpOpen = false
+    Qt.callLater(action)
+  }
+
+  function shortcutDigit(event) {
+    var text = String(event.text || "")
+    if (text.length === 1 && "1234567890".indexOf(text) >= 0)
+      return parseInt(text, 10)
+    if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9)
+      return event.key - Qt.Key_0
+    var shifted = { 0x21: 1, 0x40: 2, 0x23: 3, 0x24: 4, 0x25: 5, 0x5e: 6 }
+    return shifted[event.key] || 0
   }
 
   function close() {
@@ -1085,7 +1098,7 @@ BarWidget {
     color: "transparent"
     WlrLayershell.namespace: "system-fps-shortcuts"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.shortcutHelpOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
 
     anchors {
@@ -1093,6 +1106,93 @@ BarWidget {
       left: true
       right: true
       bottom: true
+    }
+
+    onVisibleChanged: {
+      if (visible) Qt.callLater(function() { keyCatcher.forceActiveFocus() })
+    }
+
+    Item {
+      id: keyCatcher
+      anchors.fill: parent
+      focus: true
+
+      Keys.onEscapePressed: root.exitShortcutHelp()
+      Keys.onPressed: function(event) {
+        var mods = event.modifiers
+        var digit = root.shortcutDigit(event)
+
+        if (mods === Qt.NoModifier) {
+          if (event.key === Qt.Key_S) {
+            event.accepted = true
+            root.activateShortcut(root.openSettings)
+            return
+          }
+          if (event.key === Qt.Key_O) {
+            event.accepted = true
+            root.activateShortcut(function() { root.openInfo("") })
+            return
+          }
+          if (event.key === Qt.Key_M) {
+            event.accepted = true
+            root.shortcutHelpOpen = false
+            root.setMerged(!root.merged)
+            return
+          }
+          if (event.key === Qt.Key_T) {
+            event.accepted = true
+            root.shortcutHelpOpen = false
+            root.setMergedOrder(root.mergedOrder === "focusTop" ? "globalTop" : "focusTop")
+            return
+          }
+          if (event.key === Qt.Key_J) {
+            event.accepted = true
+            root.shortcutHelpOpen = false
+            root.setFlag("focus", "rowVisible", !root.showFocusRow)
+            return
+          }
+          if (event.key === Qt.Key_K) {
+            event.accepted = true
+            root.shortcutHelpOpen = false
+            root.setFlag("global", "rowVisible", !root.showGlobalRow)
+            return
+          }
+          if (digit >= 1 && digit <= 6) {
+            event.accepted = true
+            var globalKeys = ["globalCpu", "globalGpu", "globalDisk", "globalMem", "globalNet", "globalRes"]
+            var globalKey = globalKeys[digit - 1]
+            root.activateShortcut(function() { root.openInfo(globalKey) })
+            return
+          }
+        }
+
+        if (mods === Qt.ShiftModifier && digit >= 1 && digit <= 6) {
+          event.accepted = true
+          var focusKeys = ["focusName", "focusPid", "focusCpu", "focusGpu", "focusNet", "focusFps"]
+          var focusKey = focusKeys[digit - 1]
+          root.activateShortcut(function() { root.openInfo(focusKey) })
+          return
+        }
+
+        if (mods === Qt.ControlModifier && digit >= 1 && digit <= 6) {
+          event.accepted = true
+          var focusFlags = ["showName", "showPid", "showCpu", "showGpu", "showNet", "showFps"]
+          var focusFlag = focusFlags[digit - 1]
+          root.setFlag("focus", focusFlag, !root.showFocusFlag(focusFlag))
+          root.shortcutHelpOpen = false
+          return
+        }
+
+        if (mods === (Qt.ControlModifier | Qt.ShiftModifier) && digit >= 1 && digit <= 6) {
+          event.accepted = true
+          var globalFlags = ["showCpu", "showGpu", "showDisk", "showMem", "showNet", "showRes"]
+          var globalFlag = globalFlags[digit - 1]
+          var current = [root.showCpu, root.showGpu, root.showDisk, root.showMem, root.showNet, root.showRes]
+          root.setFlag("global", globalFlag, !current[digit - 1])
+          root.shortcutHelpOpen = false
+          return
+        }
+      }
     }
 
     Rectangle {

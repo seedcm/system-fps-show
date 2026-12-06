@@ -141,11 +141,11 @@ Left-click a specific metric in either row (CPU, GPU, disk, memory, network, res
 
 ### Keyboard shortcuts
 
-There is one entry key, then a second-level FPS key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
+There is one entry key that opens a full-screen FPS shortcut panel, then a second-level key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
 
 | Key | Action |
 | --- | --- |
-| `Super+Alt+P` | Enter FPS shortcut mode |
+| `Super+Alt+P` | Open the FPS shortcut panel |
 | `S` | Open display settings |
 | `O` | Open system overview |
 | `M / T` | Toggle merged rows / swap order |
@@ -156,11 +156,11 @@ There is one entry key, then a second-level FPS key map. The installer writes it
 | `Ctrl+Shift+1…6` | Toggle global row items |
 | `Esc` | Leave FPS shortcut mode |
 
-After the entry key, the whole screen is dimmed with an accent highlight and a shortcut card. Each command runs once and exits the mode. Press `Esc`, `P` again, or click the background/the “Esc to exit” button to leave and reset the submap.
+After the entry key, the whole screen is dimmed with an accent highlight and a shortcut card. Each command runs once and closes the panel. Press `Esc`, or click the background/the “Esc to exit” button to close it.
 
 ![Shortcut overlay](docs/shortcuts.png)
 
-The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Submap keys only exist inside the mode. The same hint appears at the bottom of the overview and settings popups.
+The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Shortcut keys only exist while the panel is open. The same hint appears at the bottom of the overview and settings popups.
 
 ### Warning thresholds
 

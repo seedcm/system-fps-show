@@ -140,11 +140,11 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 
 ### 键盘快捷键
 
-只保留一个入口键，进入 FPS 快捷键子映射后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
+只保留一个入口键，打开全屏 FPS 快捷键面板后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
 
 | 按键 | 功能 |
 | --- | --- |
-| `Super+Alt+P` | 进入 FPS 快捷键模式 |
+| `Super+Alt+P` | 打开 FPS 快捷键面板 |
 | `S` | 打开显示设置 |
 | `O` | 打开系统概览 |
 | `M / T` | 开关合并双行 / 切换上下顺序 |
@@ -155,11 +155,11 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 | `Ctrl+Shift+1…6` | 开关整机行各显示项 |
 | `Esc` | 退出 FPS 快捷键模式 |
 
-按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动退出。按 `Esc`、再次按 `P`，或点击背景/“Esc 退出”按钮也会退出并复位子映射。
+按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动关闭。按 `Esc`，或点击背景/“Esc 退出”按钮也会关闭。
 
 ![快捷键提示](docs/shortcuts.png)
 
-入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；子映射内的按键只在模式中生效。概览和设置弹窗底部也会显示这组提示。
+入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；面板打开时按键只在面板内生效。概览和设置弹窗底部也会显示这组提示。
 
 ### 告警阈值
 
