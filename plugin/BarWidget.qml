@@ -117,6 +117,10 @@ BarWidget {
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
+  readonly property bool barHidden: {
+    var value = root.setting("barHidden", false)
+    return value === true || String(value).toLowerCase() === "true"
+  }
   readonly property bool showName: settingBool("showName")
   readonly property bool showPid: settingBool("showPid")
   readonly property bool showCpu: settingBool("showCpu")
@@ -139,8 +143,8 @@ BarWidget {
     return value !== false && String(value) !== "false"
   }
 
-  implicitWidth: barContent.width + Style.space(14)
-  implicitHeight: barSize
+  implicitWidth: barHidden ? 0 : barContent.width + Style.space(14)
+  implicitHeight: barHidden ? 0 : barSize
 
   function isNum(value) {
     return value !== null && value !== undefined && !isNaN(Number(value))
@@ -551,6 +555,7 @@ BarWidget {
   Item {
     id: barContent
     anchors.centerIn: parent
+    visible: !root.barHidden
     width: barMetrics.width
     height: barMetrics.height
     opacity: mouseArea.pressed ? 0.55 : 1
@@ -567,6 +572,7 @@ BarWidget {
   MouseArea {
     id: mouseArea
     anchors.fill: parent
+    enabled: !root.barHidden
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor

@@ -27,5 +27,9 @@
   "leftRow": "Left row",
   "rightRow": "Right row",
   "showName": "Name",
-  "showPid": "PID"
+  "showPid": "PID",
+  "noWindow": "No focused window",
+  "mergeRows": "Merge into two stacked rows",
+  "globalTop": "Global row on top",
+  "focusTop": "Focus row on top"
 }

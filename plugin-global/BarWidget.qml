@@ -32,6 +32,44 @@ BarWidget {
   readonly property var disk: hasSnapshot ? (snapshot.disk || ({})) : ({})
   readonly property var net: hasSnapshot ? (snapshot.network || ({})) : ({})
   readonly property var disp: hasSnapshot ? (snapshot.display || null) : null
+  readonly property var win: hasSnapshot ? (snapshot.window || null) : null
+  readonly property var proc: hasSnapshot ? (snapshot.process || ({})) : ({})
+  readonly property var fps: hasSnapshot ? (snapshot.fps || ({})) : ({})
+
+  readonly property bool hasFps: fresh && fps.available === true && isNum(fps.value)
+  readonly property real fpsValue: hasFps ? Number(fps.value) : 0
+  readonly property real focusCpuValue: fresh && isNum(cpu.process_percent) ? Number(cpu.process_percent) : -1
+  readonly property real focusGpuValue: fresh && isNum(gpu.process_percent) ? Number(gpu.process_percent) : -1
+
+  readonly property bool merged: {
+    var value = root.setting("merged", false)
+    return value === true || String(value).toLowerCase() === "true"
+  }
+  readonly property string mergedOrder: String(root.setting("mergedOrder", "globalTop"))
+  readonly property int mergedRowHeight: Math.max(12, Math.floor((barSize - 2) / 2))
+  readonly property int mergedGlobalFont: Math.max(8, Math.min(mergedRowHeight - 2, rowFont("global")))
+  readonly property int mergedFocusFont: Math.max(8, Math.min(mergedRowHeight - 2, rowFont("focus")))
+  readonly property real mergedGlobalScale: mergedGlobalFont / 14
+  readonly property real mergedFocusScale: mergedFocusFont / 14
+
+  readonly property bool showFocusName: showFlag(focusEntry, "showName")
+  readonly property bool showFocusPid: showFlag(focusEntry, "showPid")
+  readonly property bool showFocusCpu: showFlag(focusEntry, "showCpu")
+  readonly property bool showFocusGpu: showFlag(focusEntry, "showGpu")
+  readonly property bool showFocusNet: showFlag(focusEntry, "showNet")
+  readonly property bool showFocusFps: showFlag(focusEntry, "showFps")
+
+  readonly property real focusWarnProcessCpu: entryNumber(focusEntry, "warnProcessCpu", 300)
+  readonly property real focusWarnGpu: entryNumber(focusEntry, "warnGpu", 90)
+  readonly property real focusWarnTemp: entryNumber(focusEntry, "warnTemp", 80)
+  readonly property real focusWarnNetMBps: entryNumber(focusEntry, "warnNetMBps", 0)
+  readonly property real focusWarnFps: entryNumber(focusEntry, "warnFps", 0)
+  readonly property bool warnFocusCpu: (focusWarnProcessCpu > 0 && focusCpuValue >= 0 && focusCpuValue >= focusWarnProcessCpu)
+    || (focusWarnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= focusWarnTemp)
+  readonly property bool warnFocusGpu: (focusWarnGpu > 0 && focusGpuValue >= 0 && focusGpuValue >= focusWarnGpu)
+    || (focusWarnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= focusWarnTemp)
+  readonly property bool warnFocusNet: focusWarnNetMBps > 0 && globalNetMBps >= focusWarnNetMBps
+  readonly property bool warnFocusFps: focusWarnFps > 0 && hasFps && fpsValue < focusWarnFps
 
   readonly property bool fresh: hasSnapshot
     && isNum(snapshot.generated_at)
@@ -84,7 +122,7 @@ BarWidget {
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  implicitWidth: metrics.width + Style.space(14)
+  implicitWidth: root.merged ? mergedStack.width + Style.space(14) : metrics.width + Style.space(14)
   implicitHeight: barSize
 
   function isNum(value) {
@@ -118,6 +156,39 @@ BarWidget {
 
   function tempSuffix(value) {
     return isNum(value) && Number(value) >= 0 ? " " + fmt(value, 0) + "°" : ""
+  }
+
+  function shortName(value) {
+    var text = String(value === null || value === undefined ? "" : value)
+    return text.length > 18 ? text.slice(0, 17) + "…" : text
+  }
+
+  function focusProcNameText() {
+    if (!win) return "󰣆 " + strings.t("noWindow")
+    return "󰣆 " + shortName(proc.name || win.class || "")
+  }
+
+  function focusPidText() {
+    if (!win) return "󰟷 --"
+    return "󰟷 " + String(win.pid || "--")
+  }
+
+  function focusCpuText() {
+    var value = focusCpuValue >= 0 ? fmt(focusCpuValue, 0) + "%" : "--"
+    return "󰘚 " + value + tempSuffix(cpu.temperature_c)
+  }
+
+  function focusGpuText() {
+    var value = focusGpuValue >= 0 ? fmt(focusGpuValue, 0) + "%" : "--"
+    return "󰟽 " + value + tempSuffix(globalGpuTemp)
+  }
+
+  function focusNetText() {
+    return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
+  }
+
+  function focusFpsText() {
+    return "󰓅 " + (hasFps ? fmt(fpsValue, 0) : "--")
   }
 
   function showFlag(entry, key) {
@@ -235,6 +306,16 @@ BarWidget {
     var side = onLeft ? strings.t("leftRow") : strings.t("rightRow")
     var role = section === "global" ? strings.t("globalRow") : strings.t("focusRow")
     return side + " · " + role
+  }
+
+  function setMerged(value) {
+    setFlag("global", "merged", value)
+    setFlag("focus", "barHidden", value)
+  }
+
+  function setMergedOrder(value) {
+    globalEntry = copyEntry(globalEntry, "mergedOrder", value)
+    runBarSet("seedcm.system-fps-show-global", "mergedOrder", value, false)
   }
 
   function moveDock(pluginId, side) {
@@ -375,6 +456,7 @@ BarWidget {
   Row {
     id: metrics
     anchors.centerIn: parent
+    visible: !root.merged
     spacing: root.gapPx
 
     BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
@@ -383,6 +465,42 @@ BarWidget {
     BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
     BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
     BarMetric { text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+  }
+
+  Item {
+    id: mergedStack
+    anchors.centerIn: parent
+    visible: root.merged
+    width: Math.max(mergedGlobalRow.implicitWidth, mergedFocusRow.implicitWidth)
+    height: root.mergedRowHeight * 2
+
+    Row {
+      id: mergedGlobalRow
+      y: root.mergedOrder === "focusTop" ? root.mergedRowHeight : 0
+      height: root.mergedRowHeight
+      spacing: root.rowGap("global")
+
+      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+    }
+
+    Row {
+      id: mergedFocusRow
+      y: root.mergedOrder === "focusTop" ? 0 : root.mergedRowHeight
+      height: root.mergedRowHeight
+      spacing: root.rowGap("focus")
+
+      BarMetric { text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(135 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(60 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(180 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(75 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+    }
   }
 
   MouseArea {
@@ -483,6 +601,38 @@ BarWidget {
         font.family: root.uiFont
         font.pixelSize: Style.font.subtitle
         font.bold: true
+      }
+
+      CheckRow {
+        width: parent.width
+        label: strings.t("mergeRows")
+        checked: root.merged
+        onToggled: root.setMerged(!root.merged)
+      }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(6)
+        visible: root.merged
+
+        Button {
+          text: strings.t("globalTop")
+          selected: root.mergedOrder !== "focusTop"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.setMergedOrder("globalTop")
+        }
+        Button {
+          text: strings.t("focusTop")
+          selected: root.mergedOrder === "focusTop"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.setMergedOrder("focusTop")
+        }
       }
 
       Text {
@@ -773,13 +923,15 @@ BarWidget {
     id: metric
     property string text: ""
     property bool warning: false
+    property bool bold: false
     property real fontSize: Style.font.body
     property color foreground: root.uiFg
     property int fixedWidth: 0
+    property int rowHeight: root.metricHeight
     implicitWidth: fixedWidth > 0 ? fixedWidth : label.implicitWidth
-    implicitHeight: root.metricHeight
+    implicitHeight: rowHeight
     width: implicitWidth
-    height: root.metricHeight
+    height: rowHeight
     radius: Style.space(2)
     color: warning ? "#f2c94c" : "transparent"
 
@@ -791,6 +943,7 @@ BarWidget {
       color: metric.warning ? "#17140b" : metric.foreground
       font.family: root.uiFont
       font.pixelSize: metric.fontSize
+      font.bold: metric.bold
       verticalAlignment: Text.AlignVCenter
     }
   }

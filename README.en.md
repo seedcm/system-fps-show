@@ -9,6 +9,7 @@ Two independent widgets for the Omarchy bar: **a global row in the top-right, a 
 ## Features
 
 - **Split placement**: a global row in the top-right, a focus row in the bottom-left; two separate plugins that never squeeze each other.
+- **Optional merged stacks**: merge both rows into one two-line widget and choose whether the global or focus row is on top; the focus bar hides and the font is compressed to fit the bar height.
 - **Focus row**: optional focused-process name and PID, plus CPU usage + temperature, GPU usage + temperature, network and live FPS; name and PID have independent toggles.
 - **Fixed columns, bar-native font**: every metric has a fixed pixel width (scaled with font size), so values never shift or overlap; the default font matches the bar font.
 - **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus row.
@@ -102,8 +103,13 @@ Right-click the global or focus row to open the shared settings menu:
 
 ![Display settings](docs/settings.png)
 
+Merged two-line mode (focus on top shown):
+
+![Merged rows](docs/merged.png)
+
 - **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
 - **Focus row items**: name, PID, CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
+- **Merge toggle**: merge both rows into one stacked widget, hide the focus bar, and choose global-on-top or focus-on-top. Merged mode compresses the font to fit the bar height.
 - **Two independent rows**: left and right rows each have their own item visibility, gap, font size and UI refresh; the header follows the current dock as “Left row · Focus row” or “Right row · Global row”.
 - **Gap / font / UI refresh**: stored per row; when font size is unset it follows the bar font (`Style.font.body`, currently 14 px); UI refresh only controls how often the plugin reads `state.json`, while the daemon still samples at 500 ms.
 - **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.

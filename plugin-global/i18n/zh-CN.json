@@ -27,5 +27,9 @@
   "leftRow": "左行",
   "rightRow": "右行",
   "showName": "名称",
-  "showPid": "PID"
+  "showPid": "PID",
+  "noWindow": "无焦点窗口",
+  "mergeRows": "合并为上下两行",
+  "globalTop": "整机行在上",
+  "focusTop": "焦点行在上"
 }
