@@ -1,16 +1,34 @@
 -- system-fps-show shortcuts
--- One entry: Super+Alt+P. Then a progressive key map; Escape exits.
+-- One entry: Super+Alt+P. It enters the fps submap and shows the help overlay.
+-- Each command runs once and exits the mode; Escape or P exits without running.
 local fps_cmd = "omarchy-shell seedcm.system-fps-show-global "
 
-o.bind("SUPER + ALT + P", "FPS 快捷键", hl.dsp.submap("fps"))
+local function close_overlay()
+  hl.exec_cmd(fps_cmd .. "closeShortcutHelp")
+end
+
+local function exit_fps()
+  hl.dispatch(hl.dsp.submap("reset"))
+  close_overlay()
+end
+
+local function run_action(command)
+  hl.exec_cmd(fps_cmd .. command)
+  exit_fps()
+end
+
+o.bind("SUPER + ALT + P", "FPS 快捷键", function()
+  hl.dispatch(hl.dsp.submap("fps"))
+  hl.exec_cmd(fps_cmd .. "openShortcutHelp")
+end)
 
 hl.define_submap("fps", function()
-  o.bind("S", "FPS 设置", fps_cmd .. "openSettings")
-  o.bind("O", "FPS 概览", fps_cmd .. "openInfo")
-  o.bind("M", "FPS 合并切换", fps_cmd .. "toggleMerge")
-  o.bind("T", "FPS 上下顺序", fps_cmd .. "toggleOrder")
-  o.bind("J", "FPS 焦点行开关", fps_cmd .. "toggleFocusRow")
-  o.bind("K", "FPS 整机行开关", fps_cmd .. "toggleGlobalRow")
+  o.bind("S", "FPS 设置", function() run_action("openSettings") end)
+  o.bind("O", "FPS 概览", function() run_action("openInfo") end)
+  o.bind("M", "FPS 合并切换", function() run_action("toggleMerge") end)
+  o.bind("T", "FPS 上下顺序", function() run_action("toggleOrder") end)
+  o.bind("J", "FPS 焦点行开关", function() run_action("toggleFocusRow") end)
+  o.bind("K", "FPS 整机行开关", function() run_action("toggleGlobalRow") end)
 
   local global_details = {
     {"1", "openGlobalCpu", "FPS 整机 CPU 详情"},
@@ -21,7 +39,8 @@ hl.define_submap("fps", function()
     {"6", "openGlobalRes", "FPS 整机分辨率详情"},
   }
   for _, item in ipairs(global_details) do
-    o.bind(item[1], item[3], fps_cmd .. item[2])
+    local key, action, description = item[1], item[2], item[3]
+    o.bind(key, description, function() run_action(action) end)
   end
 
   local focus_details = {
@@ -33,7 +52,8 @@ hl.define_submap("fps", function()
     {"6", "openFocusFps", "FPS 焦点 FPS 详情"},
   }
   for _, item in ipairs(focus_details) do
-    o.bind("SHIFT + " .. item[1], item[3], fps_cmd .. item[2])
+    local key, action, description = item[1], item[2], item[3]
+    o.bind("SHIFT + " .. key, description, function() run_action(action) end)
   end
 
   local focus_toggles = {
@@ -45,7 +65,8 @@ hl.define_submap("fps", function()
     {"6", "toggleFocusFps", "FPS 焦点 FPS 开关"},
   }
   for _, item in ipairs(focus_toggles) do
-    o.bind("CTRL + " .. item[1], item[3], fps_cmd .. item[2])
+    local key, action, description = item[1], item[2], item[3]
+    o.bind("CTRL + " .. key, description, function() run_action(action) end)
   end
 
   local global_toggles = {
@@ -57,8 +78,10 @@ hl.define_submap("fps", function()
     {"6", "toggleGlobalRes", "FPS 整机分辨率开关"},
   }
   for _, item in ipairs(global_toggles) do
-    o.bind("CTRL + SHIFT + " .. item[1], item[3], fps_cmd .. item[2])
+    local key, action, description = item[1], item[2], item[3]
+    o.bind("CTRL + SHIFT + " .. key, description, function() run_action(action) end)
   end
 
-  o.bind("ESCAPE", "退出 FPS 快捷键", hl.dsp.submap("reset"))
+  o.bind("ESCAPE", "退出 FPS 快捷键", exit_fps)
+  o.bind("P", "退出 FPS 快捷键", exit_fps)
 end)

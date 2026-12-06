@@ -36,5 +36,11 @@
   "showGlobalRow": "显示整机行",
   "mergedView": "合并外观（两行共用）",
   "details": "详情",
-  "shortcutHint": "快捷键：Super+Alt+P 进入 FPS 快捷键 → S 设置 · O 概览 · M 合并 · T 顺序 · J/K 整行 · 1-6 整机详情 · Shift+1-6 焦点详情 · Ctrl+1-6 焦点项 · Ctrl+Shift+1-6 整机项 · Esc 退出"
+  "shortcutHint": "快捷键：Super+Alt+P 进入 FPS 快捷键 → S 设置 · O 概览 · M 合并 · T 顺序 · J/K 整行 · 1-6 整机详情 · Shift+1-6 焦点详情 · Ctrl+1-6 焦点项 · Ctrl+Shift+1-6 整机项 · Esc 退出",
+  "shortcutTitle": "FPS 快捷键",
+  "shortcutSubtitle": "Super+Alt+P 进入 · 每项执行后退出 · Esc 退出",
+  "shortcutExit": "Esc 退出",
+  "shortcutClick": "点击背景或按 Esc 退出",
+  "order": "顺序",
+  "items": "显示项"
 }

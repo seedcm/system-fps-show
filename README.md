@@ -155,6 +155,10 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 | `Ctrl+Shift+1…6` | 开关整机行各显示项 |
 | `Esc` | 退出 FPS 快捷键模式 |
 
+按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动退出。按 `Esc`、再次按 `P`，或点击背景/“Esc 退出”按钮也会退出并复位子映射。
+
+![快捷键提示](docs/shortcuts.png)
+
 入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；子映射内的按键只在模式中生效。概览和设置弹窗底部也会显示这组提示。
 
 ### 告警阈值

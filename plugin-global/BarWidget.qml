@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -15,6 +16,7 @@ BarWidget {
   property bool hasSnapshot: false
   property bool infoOpen: false
   property bool settingsOpen: false
+  property bool shortcutHelpOpen: false
   property double clockNow: Date.now()
   property string infoKey: ""
   property var mergedState: null
@@ -535,7 +537,16 @@ BarWidget {
   function openSettings() {
     settingsOpen = true
     infoOpen = false
+  }
 
+  function openShortcutHelp() {
+    shortcutHelpOpen = true
+  }
+
+  function exitShortcutHelp() {
+    shortcutHelpOpen = false
+    if (root.bar)
+      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
   }
 
   function close() {
@@ -549,6 +560,9 @@ BarWidget {
     target: "seedcm.system-fps-show-global"
     function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
+    function openShortcutHelp(): void { root.openShortcutHelp() }
+    function closeShortcutHelp(): void { root.shortcutHelpOpen = false }
+    function exitShortcutHelp(): void { root.exitShortcutHelp() }
     function close(): void { root.close() }
     function refresh(): void { stateFile.reload() }
 
@@ -1064,6 +1078,114 @@ BarWidget {
     }
   }
 
+  PanelWindow {
+    id: shortcutOverlay
+    visible: root.shortcutHelpOpen
+    screen: root.QsWindow.window ? root.QsWindow.window.screen : null
+    color: "transparent"
+    WlrLayershell.namespace: "system-fps-shortcuts"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+
+    anchors {
+      top: true
+      left: true
+      right: true
+      bottom: true
+    }
+
+    Rectangle {
+      anchors.fill: parent
+      color: Qt.rgba(0.025, 0.03, 0.05, 0.88)
+      border.color: Commons.Color.accent
+      border.width: 2
+
+      Rectangle {
+        anchors.fill: parent
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.07)
+      }
+
+      MouseArea {
+        anchors.fill: parent
+        onClicked: root.exitShortcutHelp()
+      }
+
+      Rectangle {
+        id: shortcutCard
+        anchors.centerIn: parent
+        width: Math.min(parent.width - Style.space(64), Style.space(730))
+        height: shortcutColumn.implicitHeight + Style.space(40)
+        radius: Style.cornerRadius
+        color: Qt.rgba(0.04, 0.05, 0.07, 0.97)
+        border.color: Commons.Color.accent
+        border.width: 1
+
+        Column {
+          id: shortcutColumn
+          anchors.centerIn: parent
+          width: parent.width - Style.space(40)
+          spacing: Style.space(10)
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: strings.t("shortcutTitle")
+            color: Commons.Color.accent
+            font.family: root.uiFont
+            font.pixelSize: Style.font.title
+            font.bold: true
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: strings.t("shortcutSubtitle")
+            color: root.uiFg
+            font.family: root.uiFont
+            font.pixelSize: Style.font.body
+          }
+
+          Grid {
+            width: parent.width
+            columns: 2
+            columnSpacing: Style.space(24)
+            rowSpacing: Style.space(6)
+
+            ShortcutLine { keys: "S"; label: strings.t("settings") }
+            ShortcutLine { keys: "1…6"; label: strings.t("globalRow") + " · " + strings.t("details") }
+            ShortcutLine { keys: "O"; label: strings.t("overview") }
+            ShortcutLine { keys: "Shift+1…6"; label: strings.t("focusRow") + " · " + strings.t("details") }
+            ShortcutLine { keys: "M"; label: strings.t("mergeRows") }
+            ShortcutLine { keys: "Ctrl+1…6"; label: strings.t("focusRow") + " · " + strings.t("items") }
+            ShortcutLine { keys: "T"; label: strings.t("order") }
+            ShortcutLine { keys: "Ctrl+Shift+1…6"; label: strings.t("globalRow") + " · " + strings.t("items") }
+            ShortcutLine { keys: "J"; label: strings.t("focusRow") }
+            ShortcutLine { keys: "K"; label: strings.t("globalRow") }
+          }
+
+          Button {
+            text: strings.t("shortcutExit")
+            foreground: root.uiFg
+            fontSize: Style.font.body
+            horizontalPadding: Style.space(14)
+            verticalPadding: Style.space(5)
+            onClicked: root.exitShortcutHelp()
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: strings.t("shortcutClick")
+            color: Qt.darker(root.uiFg, 1.6)
+            font.family: root.uiFont
+            font.pixelSize: Style.font.caption
+          }
+        }
+      }
+    }
+  }
+
   function showFocusFlag(key) {
     return showFlag(focusEntry, key)
   }
@@ -1078,6 +1200,46 @@ BarWidget {
     var values = [250, 500, 1000, 2000, 5000, 10000]
     for (var i = values.length - 1; i >= 0; i--) if (values[i] < value) return values[i]
     return values[0]
+  }
+
+  component ShortcutLine: Row {
+    id: shortcut
+    property string keys: ""
+    property string label: ""
+    width: 330
+    height: Style.space(24)
+    spacing: Style.space(8)
+
+    Rectangle {
+      width: Style.space(120)
+      height: Style.space(20)
+      anchors.verticalCenter: parent.verticalCenter
+      radius: Style.space(3)
+      color: Qt.rgba(0.16, 0.18, 0.22, 0.95)
+      border.color: Commons.Color.accent
+      border.width: 1
+
+      Text {
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: shortcut.keys
+        color: Commons.Color.accent
+        font.family: root.uiFont
+        font.pixelSize: Style.font.caption
+        font.bold: true
+      }
+    }
+
+    Text {
+      width: parent.width - Style.space(128)
+      anchors.verticalCenter: parent.verticalCenter
+      textFormat: Text.PlainText
+      text: shortcut.label
+      color: root.uiFg
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
   }
 
   component InfoLine: Row {
