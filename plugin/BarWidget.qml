@@ -186,6 +186,7 @@ BarWidget {
     if (isNum(gpu.memory_used_bytes) && isNum(gpu.memory_total_bytes))
       detail += " · " + bytes(gpu.memory_used_bytes) + " / " + bytes(gpu.memory_total_bytes)
     if (isNum(gpu.system_percent)) detail += " · " + strings.t("gpuSystem") + " " + fmt(gpu.system_percent, 1) + "%"
+    if (isNum(gpu.temperature_c)) detail += " · " + fmt(gpu.temperature_c, 0) + "°C"
     return detail
   }
 
