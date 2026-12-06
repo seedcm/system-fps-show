@@ -2,24 +2,22 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-A two-line live monitor for the Omarchy bar: **the top row is the whole machine, the bottom row is the focused window/process**. CPU, GPU, memory, disk, network, temperatures, FPS and resolution; a separate overlay also stays above fullscreen apps.
+Two independent widgets for the Omarchy bar: **a global row in the top-right, a focused-window row in the bottom-left**. The global row covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus row keeps only focused-process CPU/temperature, GPU/temperature, network and live FPS. Fullscreen mode shows only the focus row, overlaid in the top-right.
 
 ![Bar and details popup](docs/screenshot.png)
 
 ## Features
 
-- **Two distinct rows**: global metrics on top, focused-window/process metrics below.
-- **Fixed columns on the left**: every metric has a fixed pixel width, so values never shift the row; the widget sits after the workspaces on the left side of the bar.
-- **FPS is last**: the focused window's live FPS is the final bottom-row item and never gets pushed out by a long process name or resolution.
-- **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton.
+- **Split placement**: a global row in the top-right, a focus row in the bottom-left; two separate plugins that never squeeze each other.
+- **Minimal focus row**: focused-process CPU usage + CPU temperature, GPU usage + GPU temperature, network and live FPS only.
+- **Fixed columns**: every metric has a fixed pixel width (scaled with bar height/font size), so values never shift the row or overlap each other.
+- **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus row.
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
-- **CPU**: system CPU + package temperature; focused process CPU, threads and load.
-- **GPU**: Intel / AMD per-process time from DRM fdinfo, plus an approximated whole-GPU busy time from all fdinfo; NVIDIA through `nvidia-smi` and `pmon`. Temperature, clocks, VRAM and power where the driver exposes them.
-- **Memory**: system used / total; focused process RSS and share; swap.
-- **Disk**: system throughput, busy ratio, per-NVMe/SATA temperatures, mount usage; focused process I/O.
+- **Global row**: CPU, package temperature, GPU, VRAM, temperature, clocks, power, disk throughput/busy/disk temperatures, memory, network and resolution.
+- **Details popup**: left-clicking the focus row still opens the complete focused-process details (CPU/GPU/temperatures/memory/disk/network/resolution).
 - **Network**: system-wide receive / transmit rate. Per-process network is not available without root/eBPF; see below.
-- **Temperatures**: CPU package, GPU and disk temperatures in the global row. These are device readings, not per-process shares.
-- **Fullscreen overlay**: when a fullscreen window covers the bar, a compact overlay is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input.
+- **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
+- **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input.
 - **Yellow warnings**: any metric above its threshold gets a yellow background.
 - **Low overhead**: the daemon reads `/proc`, DRM fdinfo, hwmon and Hyprland IPC directly; no per-tick shell polling. Full `/proc` GPU discovery runs rarely, temperatures are cached for a second, and the daemon measures around 1% of one core.
 
@@ -45,7 +43,7 @@ The installer:
 2. installs the daemon into `~/.local/lib/system-fps-show`;
 3. installs `fps-show` and `fps-launch`;
 4. installs and starts `system-fps-show.service` (systemd user service);
-5. installs the `seedcm.system-fps-show` plugin on the left of the bar, after the workspaces (more room there).
+5. installs two plugins: `seedcm.system-fps-show` after the workspaces on the left, and `seedcm.system-fps-show-global` at the start of the right section.
 
 Options:
 
@@ -68,18 +66,27 @@ fps-show status
 
 ### Bar
 
-Two fixed rows on the left of the bar, after the workspaces:
+Two independent widgets:
+
+**Top-right: global row** (`seedcm.system-fps-show-global`)
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
-󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰍹 3072×1920  󰓅 118
 ```
 
-- **Top (global)**: system CPU + package temperature, system GPU + temperature, system disk I/O + busy + disk temperature, memory used/total, network, display resolution and refresh rate.
-- **Bottom (focused)**: process name + PID, process CPU, process GPU (with process VRAM when known), process disk I/O, process memory, window resolution and the focused window's live FPS last. Columns have fixed widths so values never shift the layout.
-- Left click opens the details popup; right click refreshes immediately.
+**Bottom-left: focus row** (`seedcm.system-fps-show`)
 
-Toggle the popup from the command line:
+```text
+󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
+```
+
+- **Global row**: system CPU + package temperature, GPU + temperature, disk I/O + busy + disk temperature, memory used/total, network, resolution/refresh rate.
+- **Focus row**: focused-process CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
+- The focus row's network is also system-wide (see “Network scope”).
+- Left-click the focus row to open details; right-click either row to refresh.
+- All columns have fixed widths (scaled with bar height/font), so values never shift or overflow.
+
+Toggle the focus popup from the CLI:
 
 ```bash
 omarchy-shell seedcm.system-fps-show toggle
@@ -87,36 +94,43 @@ omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
 ```
 
-Show only the global row:
+Restore the placement if it was moved:
 
 ```bash
-omarchy bar set seedcm.system-fps-show compact true
+omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces
+omarchy bar move seedcm.system-fps-show-global --section right --index 0
 ```
 
 ### Warning thresholds
 
 Each metric has its own threshold. When exceeded, its block turns yellow with dark text. Set a value to `0` to disable that warning.
 
-| Setting | Default | Condition |
-| --- | ---: | --- |
-| `warnCpu` | 90 | system CPU % |
-| `warnProcessCpu` | 300 | focused process CPU % (multi-core sum, can exceed 100) |
-| `warnGpu` | 90 | system GPU % or focused process GPU % |
-| `warnMem` | 90 | system memory used %, or focused process share |
-| `warnTemp` | 80 | CPU / GPU / disk temperature, °C |
-| `warnDisk` | 90 | system disk busy % |
-| `warnDiskMBps` | 100 | focused process disk I/O, MiB/s |
-| `warnNetMBps` | 0 | system network total, MiB/s; 0 = off |
-| `warnFps` | 0 | focused FPS below this value; 0 = off |
+Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-show-global` for the global row, `seedcm.system-fps-show` for the focus row.
+
+| Setting | Default | Plugin | Condition |
+| --- | ---: | --- | --- |
+| `warnCpu` | 90 | global | system CPU % |
+| `warnProcessCpu` | 300 | focus | focused process CPU % (multi-core sum, can exceed 100) |
+| `warnGpu` | 90 | both | system GPU % or focused process GPU % |
+| `warnMem` | 90 | global | system memory used % |
+| `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |
+| `warnDisk` | 90 | global | system disk busy % |
+| `warnNetMBps` | 0 | both | network total, MiB/s; 0 = off |
+| `warnFps` | 0 | focus | focused FPS below this value; 0 = off |
 
 ```bash
-omarchy bar set seedcm.system-fps-show warnCpu 80
+# global row
+omarchy bar set seedcm.system-fps-show-global warnCpu 80
+omarchy bar set seedcm.system-fps-show-global warnGpu 85
+omarchy bar set seedcm.system-fps-show-global warnMem 85
+omarchy bar set seedcm.system-fps-show-global warnTemp 75
+omarchy bar set seedcm.system-fps-show-global warnDisk 80
+omarchy bar set seedcm.system-fps-show-global warnNetMBps 10
+
+# focus row
 omarchy bar set seedcm.system-fps-show warnProcessCpu 250
 omarchy bar set seedcm.system-fps-show warnGpu 85
-omarchy bar set seedcm.system-fps-show warnMem 85
 omarchy bar set seedcm.system-fps-show warnTemp 75
-omarchy bar set seedcm.system-fps-show warnDisk 80
-omarchy bar set seedcm.system-fps-show warnDiskMBps 50
 omarchy bar set seedcm.system-fps-show warnNetMBps 10
 omarchy bar set seedcm.system-fps-show warnFps 30
 ```
@@ -125,7 +139,7 @@ Thresholds live in the plugin entry in `~/.config/omarchy/shell.json` and hot-re
 
 ### Fullscreen
 
-A fullscreen window normally covers the bar. The plugin then shows a small top-right overlay on its own `WlrLayer.Overlay` surface with the same two rows. It reserves no space and takes no input; it disappears when fullscreen ends.
+A fullscreen window normally covers the bar. The focus plugin then shows only the focus row in a small top-right overlay on its own `WlrLayer.Overlay` surface; the global row is hidden. It reserves no space and takes no input, and disappears when fullscreen ends.
 
 ![Fullscreen overlay](docs/fullscreen.png)
 
@@ -133,7 +147,7 @@ A fullscreen window normally covers the bar. The plugin then shows a small top-r
 
 The global row uses `/proc/net/dev` and sums physical interfaces (skipping `lo` and container bridges such as `veth`, `docker` and `br-`).
 
-The focused row shows `—` for network. Linux has no generic per-process byte counter without root/eBPF: `/proc/<pid>/net/dev` is per network namespace, not per process. Doing it properly needs eBPF or nethogs, usually with root. This project does not present the system number as if it were the process number.
+The focus row also shows the system-wide rate. Linux has no generic per-process byte counter without root/eBPF: `/proc/<pid>/net/dev` is per network namespace, not per process. Doing it properly needs eBPF or nethogs, usually with root. This project displays the system rate honestly rather than presenting it as process traffic.
 
 ### Game FPS: Steam launch options
 
@@ -222,7 +236,7 @@ Restart the service after changing it.
 | Memory | `/proc/meminfo`, `/proc/<pid>/status` |
 | Disk | `/proc/diskstats`, `/proc/<pid>/io`, `statvfs`, `nvme` / `drivetemp` hwmon |
 | Network | `/proc/net/dev` (system-wide) |
-| Fullscreen overlay | A separate `WlrLayer.Overlay` PanelWindow |
+| Fullscreen overlay | The focus plugin's separate `WlrLayer.Overlay` PanelWindow (focus row only) |
 
 State file: `$XDG_RUNTIME_DIR/system-fps-show/state.json`. Field reference: [docs/architecture.md](docs/architecture.md).
 
@@ -233,8 +247,9 @@ fps-show doctor
 journalctl --user -u system-fps-show -f
 ```
 
-- **No widget on the bar**: `omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`.
-- **Widget in the wrong place**: `omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`.
+- **No focus row**: `omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`.
+- **No global row**: `omarchy bar put seedcm.system-fps-show-global --section right --index 0`.
+- **Wrong placement**: `omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces` and `omarchy bar move seedcm.system-fps-show-global --section right --index 0`.
 - **“Background service is not running”**: `systemctl --user start system-fps-show`.
 - **FPS stays at `--`**:
   1. launch the game with `fps-launch %command%`;
@@ -259,7 +274,8 @@ journalctl --user -u system-fps-show -f
 bin/fps-show           CLI / daemon entry point
 bin/fps-launch         launch a game with the probes
 probe/                 C probes: OpenGL preload + Vulkan layer
-plugin/                Omarchy bar plugin (BarWidget.qml + i18n)
+plugin/                bottom-left focus-row plugin (BarWidget.qml + i18n)
+plugin-global/         top-right global-row plugin (BarWidget.qml + i18n)
 src/system_fps_show/   daemon, /proc, GPU, thermal, FPS aggregation
 docs/                  architecture and FPS notes (Chinese)
 tests/                 Python unit tests

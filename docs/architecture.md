@@ -55,11 +55,11 @@
 
 ## 顶栏呈现与告警
 
-- 上行固定为整机数据：CPU / GPU / 磁盘 / 内存 / 网络 / 分辨率；下行固定为焦点窗口对应的进程：名称、PID、CPU、GPU、磁盘、内存、网络、窗口分辨率，最后是实时 FPS。
-- 各列使用固定宽度（随栏高/字号按比例缩放），数值变化不会引起布局抖动；组件放在左侧 workspaces 之后。
-- 网络只有整机口径；焦点行的网络显示 `—`，因为内核没有通用的逐进程网络字节计数。
-- 阈值从 shell.json 的插件条目读取（`warnCpu`、`warnProcessCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnDiskMBps`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
-- 全屏时 bar 窗口被盖住，插件额外创建一个 `WlrLayer.Overlay` 的 `PanelWindow`，内容复用同一套两行指标；不占栏位、不抢输入。
+- 两个独立插件：右上 `seedcm.system-fps-show-global` 显示整机 CPU / GPU / 磁盘 / 内存 / 网络 / 分辨率；左下 `seedcm.system-fps-show` 只显示焦点进程 CPU + CPU 温度、GPU + GPU 温度、网络、实时 FPS。
+- 各列使用固定宽度（随栏高/字号按比例缩放），数值变化不会引起布局抖动，两个插件互不挤压。
+- 网络只有整机口径；焦点行显示的也是整机网络，因为内核没有通用的逐进程网络字节计数。
+- 阈值从各自 shell.json 的插件条目读取（整机：`warnCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnNetMBps`；焦点：`warnProcessCpu`、`warnGpu`、`warnTemp`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
+- 全屏时 bar 窗口被盖住，焦点插件额外创建一个 `WlrLayer.Overlay` 的 `PanelWindow`，只显示焦点行；不占栏位、不抢输入。
 
 ## State JSON
 

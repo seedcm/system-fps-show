@@ -9,6 +9,7 @@ APP_DIR="$PREFIX/lib/system-fps-show"
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
 PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show"
+GLOBAL_PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show-global"
 WITH_PLUGIN=1
 WITH_BAR=1
 WITH_SERVICE=1
@@ -89,28 +90,37 @@ if [ "$WITH_PLUGIN" = 1 ]; then
   if ! command -v omarchy >/dev/null 2>&1; then
     say "omarchy not found; skip the widget"
   else
-    rm -rf "$PLUGIN_DEST"
-    mkdir -p "$PLUGIN_DEST"
+    rm -rf "$PLUGIN_DEST" "$GLOBAL_PLUGIN_DEST"
+    mkdir -p "$PLUGIN_DEST" "$GLOBAL_PLUGIN_DEST"
     cp -r "$ROOT/plugin/." "$PLUGIN_DEST/"
-    if omarchy plugin validate "$PLUGIN_DEST" >/dev/null 2>&1; then
+    cp -r "$ROOT/plugin-global/." "$GLOBAL_PLUGIN_DEST/"
+    if omarchy plugin validate "$PLUGIN_DEST" >/dev/null 2>&1 \
+       && omarchy plugin validate "$GLOBAL_PLUGIN_DEST" >/dev/null 2>&1; then
       say "$PLUGIN_DEST"
+      say "$GLOBAL_PLUGIN_DEST"
       if command -v omarchy-shell >/dev/null 2>&1; then
         omarchy-shell shell reloadPlugins >/dev/null 2>&1 || true
       fi
     else
       echo "plugin validation failed:" >&2
       omarchy plugin validate "$PLUGIN_DEST" >&2 || true
+      omarchy plugin validate "$GLOBAL_PLUGIN_DEST" >&2 || true
       exit 1
     fi
     if [ "$WITH_BAR" = 1 ]; then
       if command -v omarchy-shell >/dev/null 2>&1 && omarchy-shell shell ping >/dev/null 2>&1; then
         if omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces >/dev/null 2>&1; then
-          say "widget placed on the left, after the workspaces"
+          say "focus row placed on the left, after the workspaces"
         else
-          say "could not place the widget; run: omarchy bar put seedcm.system-fps-show --section right"
+          say "could not place the focus row; run: omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces"
+        fi
+        if omarchy bar put seedcm.system-fps-show-global --section right --index 0 >/dev/null 2>&1; then
+          say "global row placed at the start of the right section"
+        else
+          say "could not place the global row; run: omarchy bar put seedcm.system-fps-show-global --section right --index 0"
         fi
       else
-        say "omarchy-shell is not running; the widget is installed but not placed"
+        say "omarchy-shell is not running; widgets are installed but not placed"
       fi
     fi
   fi
@@ -134,7 +144,7 @@ fi
 step "Done"
 say "CLI:      $BIN_DIR/fps-show status"
 say "Steam:    Properties > Launch Options:  fps-launch %command%"
-say "Widget:   right side of the bar; click it for details"
+say "Widgets:  focus row on the left (click for details) + global row on the right"
 sleep 1
 if [ -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/system-fps-show/state.json" ]; then
   say "state:    ${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/system-fps-show/state.json"

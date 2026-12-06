@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "seedcm.system-fps-show-global",
+  "name": "System global monitor",
+  "version": "1.0.0",
+  "author": "seedcm",
+  "description": "Global CPU, GPU, disk, memory, network and resolution for the Omarchy bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "System global monitor",
+    "description": "Global CPU, GPU, disk, memory, network, temperature and resolution",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

@@ -90,10 +90,13 @@ BarWidget {
   readonly property bool warnGlobalDisk: (warnDisk > 0 && isNum(disk.busy_percent) && Number(disk.busy_percent) >= warnDisk)
     || (warnTemp > 0 && isNum(disk.temperature_c) && Number(disk.temperature_c) >= warnTemp)
   readonly property bool warnGlobalNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
-  readonly property bool warnFocusCpu: warnProcessCpu > 0 && cpuValue >= 0 && cpuValue >= warnProcessCpu
-  readonly property bool warnFocusGpu: warnGpu > 0 && isNum(gpu.process_percent) && Number(gpu.process_percent) >= warnGpu
+  readonly property bool warnFocusCpu: (warnProcessCpu > 0 && cpuValue >= 0 && cpuValue >= warnProcessCpu)
+    || (warnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= warnTemp)
+  readonly property bool warnFocusGpu: (warnGpu > 0 && isNum(gpu.process_percent) && Number(gpu.process_percent) >= warnGpu)
+    || (warnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= warnTemp)
   readonly property bool warnFocusMem: warnMem > 0 && isNum(mem.process_percent) && Number(mem.process_percent) >= warnMem
   readonly property bool warnFocusDisk: warnDiskMBps > 0 && focusDiskMBps >= warnDiskMBps
+  readonly property bool warnFocusNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
   readonly property bool warnFocusFps: warnFps > 0 && hasFps && fpsValue < warnFps
   readonly property bool hasThermal: isNum(cpu.temperature_c) || isNum(gpu.temperature_c) || isNum(disk.temperature_c)
   readonly property real cpuDisplayValue: cpuValue >= 0 ? cpuValue
@@ -224,14 +227,13 @@ BarWidget {
   }
 
   function focusCpuText() {
-    return "󰘚 " + (cpuValue >= 0 ? fmt(cpuValue, 0) + "%" : "--")
+    var value = cpuValue >= 0 ? fmt(cpuValue, 0) + "%" : "--"
+    return "󰘚 " + value + tempSuffix(cpu.temperature_c)
   }
 
   function focusGpuText() {
     var value = isNum(gpu.process_percent) ? fmt(gpu.process_percent, 0) + "%" : "--"
-    if (isNum(gpu.memory_process_bytes) && Number(gpu.memory_process_bytes) > 0)
-      value += " " + bytesShort(gpu.memory_process_bytes)
-    return "󰟽 " + value
+    return "󰟽 " + value + tempSuffix(globalGpuTemp)
   }
 
   function focusDiskText() {
@@ -244,8 +246,7 @@ BarWidget {
   }
 
   function focusNetText() {
-    // The kernel has no per-process network byte counter without eBPF.
-    return "󰛳 —"
+    return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
   }
 
   function focusFpsText() {
@@ -541,7 +542,6 @@ BarWidget {
 
     MetricsStack {
       id: barMetrics
-      showFocus: root.line2Visible
     }
   }
 
@@ -591,7 +591,6 @@ BarWidget {
       MetricsStack {
         id: overlayMetrics
         anchors.centerIn: parent
-        showFocus: true
       }
     }
   }
@@ -868,44 +867,39 @@ BarWidget {
 
   component MetricsStack: Item {
     id: stack
-    property bool showFocus: true
-    width: Math.max(topLine.implicitWidth, showFocus ? focusLine.implicitWidth : 0)
-    height: showFocus ? root.topRowHeight + root.focusRowHeight : root.topRowHeight
-
-    Row {
-      id: topLine
-      y: 0
-      height: root.topRowHeight
-      spacing: Style.space(6)
-
-      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; fixedWidth: Math.round(84 * root.metricScale); fontSize: Style.font.caption }
-      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; fixedWidth: Math.round(84 * root.metricScale); fontSize: Style.font.caption }
-      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; fixedWidth: Math.round(140 * root.metricScale); fontSize: Style.font.caption }
-      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; fixedWidth: Math.round(112 * root.metricScale); fontSize: Style.font.caption }
-      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; fixedWidth: Math.round(140 * root.metricScale); fontSize: Style.font.caption }
-      BarMetric { text: root.globalResText(); fixedWidth: Math.round(120 * root.metricScale); fontSize: Style.font.caption }
-    }
+    width: focusLine.implicitWidth
+    height: root.focusRowHeight
 
     Row {
       id: focusLine
-      visible: stack.showFocus
-      y: root.topRowHeight
+      y: 0
       height: root.focusRowHeight
       spacing: Style.space(6)
 
-      BarMetric { text: root.focusNameText(); fixedWidth: Math.round(156 * root.metricScale); bold: true; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; fixedWidth: Math.round(64 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; fixedWidth: Math.round(92 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusDiskText(); warning: root.warnFocusDisk; fixedWidth: Math.round(86 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusMemText(); warning: root.warnFocusMem; fixedWidth: Math.round(72 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusNetText(); fixedWidth: Math.round(52 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusResText(); fixedWidth: Math.round(100 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric {
+        text: root.focusCpuText()
+        warning: root.warnFocusCpu
+        fixedWidth: Math.round(110 * root.metricScale)
+        fontSize: Math.max(8, Style.font.caption - 1)
+      }
+      BarMetric {
+        text: root.focusGpuText()
+        warning: root.warnFocusGpu
+        fixedWidth: Math.round(110 * root.metricScale)
+        fontSize: Math.max(8, Style.font.caption - 1)
+      }
+      BarMetric {
+        text: root.focusNetText()
+        warning: root.warnFocusNet
+        fixedWidth: Math.round(150 * root.metricScale)
+        fontSize: Math.max(8, Style.font.caption - 1)
+      }
       BarMetric {
         text: root.focusFpsText()
         warning: root.warnFocusFps
         foreground: Commons.Color.accent
         bold: true
-        fixedWidth: Math.round(56 * root.metricScale)
+        fixedWidth: Math.round(65 * root.metricScale)
         fontSize: Math.max(8, Style.font.caption - 1)
       }
     }

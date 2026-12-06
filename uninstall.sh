@@ -8,6 +8,7 @@ APP_DIR="$PREFIX/lib/system-fps-show"
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
 PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show"
+GLOBAL_PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show-global"
 PURGE=0
 for arg in "$@"; do
   case "$arg" in
@@ -28,7 +29,7 @@ rm -rf "$APP_DIR"
 rm -f "$BIN_DIR/fps-show" "$BIN_DIR/fps-launch"
 
 echo "==> Removing the bar widget"
-rm -rf "$PLUGIN_DEST"
+rm -rf "$PLUGIN_DEST" "$GLOBAL_PLUGIN_DEST"
 python3 - "$CONFIG_HOME/omarchy/shell.json" <<'PY'
 import json
 import os
@@ -49,7 +50,7 @@ changed = False
 for section, entries in layout.items():
     if not isinstance(entries, list):
         continue
-    kept = [entry for entry in entries if not (isinstance(entry, dict) and entry.get("id") == "seedcm.system-fps-show")]
+    kept = [entry for entry in entries if not (isinstance(entry, dict) and entry.get("id") in ("seedcm.system-fps-show", "seedcm.system-fps-show-global"))]
     if len(kept) != len(entries):
         layout[section] = kept
         changed = True

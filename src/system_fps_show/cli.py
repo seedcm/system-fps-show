@@ -253,8 +253,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         _info("lspci (optional)", "GPU names fall back to PCI ids")
 
-    plugin = paths.plugin_dir()
-    _check(os.path.isdir(plugin), f"plugin installed at {plugin}")
+    focus_plugin = paths.plugin_dir()
+    global_plugin = paths.plugin_dir(paths.GLOBAL_PLUGIN_ID)
+    _check(os.path.isdir(focus_plugin), f"focus plugin installed at {focus_plugin}")
+    _check(os.path.isdir(global_plugin), f"global plugin installed at {global_plugin}")
     shell_config = os.path.join(
         os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
         "omarchy",
@@ -263,16 +265,25 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     try:
         shell = json.loads(read_text(shell_config, "{}"))
         layout = (shell.get("bar") or {}).get("layout") or {}
-        on_bar = any(
-            entry.get("id") == paths.PLUGIN_ID
+        on_bar = {
+            entry.get("id")
             for section in layout.values()
             if isinstance(section, list)
             for entry in section
             if isinstance(entry, dict)
+        }
+        _check(
+            paths.PLUGIN_ID in on_bar,
+            "focus row is on the left bar",
+            "omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces",
         )
-        _check(on_bar, "widget is on the bar", "omarchy bar put seedcm.system-fps-show --section right")
+        _check(
+            paths.GLOBAL_PLUGIN_ID in on_bar,
+            "global row is on the right bar",
+            "omarchy bar put seedcm.system-fps-show-global --section right --index 0",
+        )
     except ValueError:
-        _check(None, "shell.json is readable")
+        _info("shell.json is readable")
 
     shm = paths.shm_dir()
     _check(os.access(shm, os.W_OK), f"shm dir writable ({shm})")

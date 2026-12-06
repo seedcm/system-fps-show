@@ -1,0 +1,6 @@
+{
+  "daemonDown": "Background service is not running",
+  "cpu": "CPU",
+  "gpu": "GPU",
+  "memory": "Memory"
+}

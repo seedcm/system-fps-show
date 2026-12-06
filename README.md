@@ -2,24 +2,21 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-在 Omarchy 顶栏左侧显示两行实时信息：**上面一行是整机状态，下面一行是当前焦点窗口/进程的状态**。包含 CPU、GPU、内存、硬盘、网络、温度、FPS 和分辨率；全屏应用之上也会显示一份右上角叠加条。
+在 Omarchy 顶栏放两个独立组件：**右上角是整机行，左下角是当前焦点窗口/进程行**。整机行包含 CPU、GPU、内存、硬盘、网络、温度和分辨率；焦点行只保留 CPU 占用/温度、GPU 占用/温度、网络和实时 FPS。全屏时只保留焦点行，显示在右上角。
 
 ![顶栏与详情弹窗](docs/screenshot.png)
 
 ## 特性
 
-- **两行分工**：上行只显示全局数据，下行只显示焦点窗口对应进程的数据，不混在一起。
-- **固定列宽 + 左侧布局**：每个指标有固定像素宽度，数值变化不会让整行左右跳动；组件放在顶栏左侧 workspaces 之后，空间更充足。
-- **焦点 FPS 后置**：下行最后一项固定是焦点窗口/进程的实时 FPS，不会因为分辨率或名称变长而挤掉。
-- **焦点窗口级 FPS**：OpenGL / Vulkan 探针统计真实呈现帧数，游戏（含 Steam / Proton 下的 Vulkan 游戏）也能拿到。
-- **进程树聚合**：焦点窗口的进程、Wine/Proton 子进程、启动器的 CPU / 内存 / 硬盘 IO 合并统计。
-- **处理器**：整机 CPU、封装温度；焦点进程 CPU、线程数、负载。
-- **显卡**：Intel / AMD 走 DRM fdinfo 每进程 GPU 时间，全进程引擎忙碌度估算全局 GPU；NVIDIA 走 `nvidia-smi` 与 `pmon`。显示温度、频率、显存、功耗（驱动支持时）。
-- **内存**：整机已用 / 总量；焦点进程 RSS 及占整机比例；Swap。
-- **硬盘**：整机吞吐、忙碌比例、每块 NVMe / SATA 盘温度、挂载点用量；焦点进程读写吞吐。
-- **网络**：整机实时下行 / 上行速度；焦点进程网络见下方说明。
+- **左右拆分**：右上角是整机行，左下角是焦点行；两个独立插件，互不挤压。
+- **焦点行更精简**：只显示焦点进程 CPU 占用 + CPU 温度、GPU 占用 + GPU 温度、网络、FPS，一眼看清游戏状态。
+- **固定列宽**：两个组件的每个指标都有固定像素宽度（随栏高/字号缩放），数值变化不会让布局左右跳动，也不会互相覆盖。
+- **焦点窗口级 FPS**：OpenGL / Vulkan 探针统计真实呈现帧数，游戏（含 Steam / Proton 下的 Vulkan 游戏）也能拿到；FPS 固定在焦点行最后。
+- **进程树聚合**：焦点窗口的进程、Wine/Proton 子进程、启动器的 CPU / GPU 时间合并统计。
+- **整机行**：CPU、封装温度、GPU、显存、温度、频率、功耗、磁盘吞吐/忙碌/盘温、内存、网络、分辨率。
+- **详情弹窗**：点击左下焦点行仍可展开完整焦点详情（CPU/GPU/温度/内存/硬盘/网络/分辨率）。
 - **温度**：CPU 封装、GPU、硬盘温度显示在整机行；温度是设备级读数，不是某个进程的份额。
-- **全屏叠加**：全屏窗口盖住顶栏时，在右上角显示独立的 Overlay 信息条，不占栏位、不抢输入。
+- **全屏只显示焦点行**：全屏窗口盖住顶栏时，只在右上角叠加焦点行（CPU/GPU/温度/网络/FPS），不占栏位、不抢输入。
 - **黄色告警**：CPU / GPU / 内存 / 温度 / 磁盘 / 网络 / 低 FPS 超过阈值时，对应数值块背景变黄。
 - **低开销**：后台守护进程直接读 `/proc`、DRM fdinfo、hwmon 和 Hyprland IPC，不轮询 shell 命令；全局 GPU 只周期性发现新进程，温度 1 秒缓存，实测约 1% 单核占用。
 
@@ -45,7 +42,7 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 2. 把守护进程装到 `~/.local/lib/system-fps-show`；
 3. 安装 `fps-show`、`fps-launch` 命令；
 4. 安装并启动 `system-fps-show.service`（systemd 用户服务，登录自启）；
-5. 安装 `seedcm.system-fps-show` 插件，放在**顶栏左侧 workspaces 之后**（左侧空间更充足）。
+5. 安装两个插件：`seedcm.system-fps-show` 放在左下（workspaces 之后），`seedcm.system-fps-show-global` 放在右上（右侧 section 开头）。
 
 可选参数：
 
@@ -68,18 +65,27 @@ fps-show status
 
 ### 顶栏
 
-固定两行，位置在顶栏左侧、workspaces 之后：
+两个独立组件：
+
+**右上：整机行**（`seedcm.system-fps-show-global`）
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
-󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰍹 3072×1920  󰓅 118
 ```
 
-- **上行（整机）**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络、分辨率/刷新率。
-- **下行（焦点窗口/进程）**：进程名 + PID、该进程 CPU、GPU（有进程级显存时附带）、磁盘读写、内存、窗口分辨率，最后是该窗口的实时 FPS。各列固定宽度，数值不会因长度变化而左右跳动。
-- 左键：打开详情弹窗；右键：立即刷新状态。
+**左下：焦点行**（`seedcm.system-fps-show`）
 
-命令行开关弹窗：
+```text
+󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
+```
+
+- **整机行**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络、分辨率/刷新率。
+- **焦点行**：焦点进程 CPU 占用 + CPU 温度、焦点进程 GPU 占用 + GPU 温度、网络、实时 FPS。
+- 网络在焦点行也是整机口径（原因见“网络口径”）。
+- 左键点焦点行：打开详情弹窗；右键：刷新状态。右上整机行仅悬停提示，右键刷新。
+- 所有列固定宽度（随栏高/字号缩放），数值变化不会左右跳动。
+
+命令行开关焦点弹窗：
 
 ```bash
 omarchy-shell seedcm.system-fps-show toggle
@@ -87,36 +93,43 @@ omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
 ```
 
-只看整机行、隐藏焦点行：
+固定位置（如果被移动过）：
 
 ```bash
-omarchy bar set seedcm.system-fps-show compact true
+omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces
+omarchy bar move seedcm.system-fps-show-global --section right --index 0
 ```
 
 ### 告警阈值
 
 每个数值块可以单独设置阈值；超过阈值时该块背景变黄、文字变深色。任意一项设为 `0` 即关闭。
 
-| 设置 | 默认 | 判定 |
-| --- | ---: | --- |
-| `warnCpu` | 90 | 整机 CPU% |
-| `warnProcessCpu` | 300 | 焦点进程 CPU%（多核合计，可超过 100） |
-| `warnGpu` | 90 | 整机 GPU%，或焦点进程 GPU% |
-| `warnMem` | 90 | 整机内存已用%，或焦点进程占整机内存% |
-| `warnTemp` | 80 | CPU / GPU / 硬盘温度 °C |
-| `warnDisk` | 90 | 整机磁盘忙碌 % |
-| `warnDiskMBps` | 100 | 焦点进程磁盘读写合计 MiB/s |
-| `warnNetMBps` | 0 | 整机网络合计 MiB/s；0 关闭 |
-| `warnFps` | 0 | 焦点 FPS 低于此值；0 关闭 |
+两个插件各自读取自己条目里的阈值。整机行用 `seedcm.system-fps-show-global`，焦点行用 `seedcm.system-fps-show`：
+
+| 设置 | 默认 | 插件 | 判定 |
+| --- | ---: | --- | --- |
+| `warnCpu` | 90 | global | 整机 CPU% |
+| `warnProcessCpu` | 300 | focus | 焦点进程 CPU%（多核合计，可超过 100） |
+| `warnGpu` | 90 | 两者 | 整机 GPU%，或焦点进程 GPU% |
+| `warnMem` | 90 | global | 整机内存已用% |
+| `warnTemp` | 80 | 两者 | CPU / GPU / 硬盘温度 °C |
+| `warnDisk` | 90 | global | 整机磁盘忙碌 % |
+| `warnNetMBps` | 0 | 两者 | 网络合计 MiB/s；0 关闭 |
+| `warnFps` | 0 | focus | 焦点 FPS 低于此值；0 关闭 |
 
 ```bash
-omarchy bar set seedcm.system-fps-show warnCpu 80
+# 整机行
+omarchy bar set seedcm.system-fps-show-global warnCpu 80
+omarchy bar set seedcm.system-fps-show-global warnGpu 85
+omarchy bar set seedcm.system-fps-show-global warnMem 85
+omarchy bar set seedcm.system-fps-show-global warnTemp 75
+omarchy bar set seedcm.system-fps-show-global warnDisk 80
+omarchy bar set seedcm.system-fps-show-global warnNetMBps 10
+
+# 焦点行
 omarchy bar set seedcm.system-fps-show warnProcessCpu 250
 omarchy bar set seedcm.system-fps-show warnGpu 85
-omarchy bar set seedcm.system-fps-show warnMem 85
 omarchy bar set seedcm.system-fps-show warnTemp 75
-omarchy bar set seedcm.system-fps-show warnDisk 80
-omarchy bar set seedcm.system-fps-show warnDiskMBps 50
 omarchy bar set seedcm.system-fps-show warnNetMBps 10
 omarchy bar set seedcm.system-fps-show warnFps 30
 ```
@@ -125,15 +138,15 @@ omarchy bar set seedcm.system-fps-show warnFps 30
 
 ### 全屏应用
 
-全屏窗口盖住顶栏时，插件额外显示一个右上角 Overlay 小条（独立 `WlrLayer.Overlay` 表面，不占栏位、不抢输入），内容与两行一致；退出全屏后自动隐藏。
+全屏窗口盖住顶栏时，只显示焦点行的右上角 Overlay 小条（独立 `WlrLayer.Overlay` 表面，不占栏位、不抢输入），整机行不显示；退出全屏后自动隐藏。
 
 ![全屏叠加](docs/fullscreen.png)
 
 ### 网络口径
 
-上行整机行使用 `/proc/net/dev` 统计所有物理网卡的收发速率（跳过 `lo` 和 `veth` / `docker` / `br-` 等容器虚拟接口）。
+整机行使用 `/proc/net/dev` 统计所有物理网卡的收发速率（跳过 `lo` 和 `veth` / `docker` / `br-` 等容器虚拟接口）。
 
-下行焦点行显示 `—`：Linux 没有免 root 的通用逐进程网络字节计数，`/proc/<pid>/net/dev` 是网络命名空间级而不是进程级；要做到真正的逐进程网络需要 eBPF / nethogs（通常要 root）。这里不拿整机数字冒充进程数字。
+焦点行显示的网络也是**整机口径**。Linux 没有免 root 的通用逐进程网络字节计数，`/proc/<pid>/net/dev` 是网络命名空间级而不是进程级；要做到真正的逐进程网络需要 eBPF / nethogs（通常要 root）。所以这里明确显示整机速率，不声称它是焦点进程的流量。
 
 ### 游戏 FPS：Steam 启动项
 
@@ -222,7 +235,7 @@ journalctl --user -u system-fps-show -f
 | 内存 | `/proc/meminfo`、`/proc/<pid>/status` |
 | 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs`；`nvme` / `drivetemp` hwmon |
 | 网络 | `/proc/net/dev`（整机口径） |
-| 全屏叠加 | 独立 `WlrLayer.Overlay` PanelWindow |
+| 全屏叠加 | 焦点插件的独立 `WlrLayer.Overlay` PanelWindow（只含焦点行） |
 
 状态文件：`$XDG_RUNTIME_DIR/system-fps-show/state.json`。字段说明见 [docs/architecture.md](docs/architecture.md)。
 
@@ -233,8 +246,9 @@ fps-show doctor
 journalctl --user -u system-fps-show -f
 ```
 
-- **栏上没有插件**：`omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`。
-- **仍显示在旧位置**：`omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`。
+- **栏上没有焦点行**：`omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`。
+- **栏上没有整机行**：`omarchy bar put seedcm.system-fps-show-global --section right --index 0`。
+- **位置不对**：`omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`，以及 `omarchy bar move seedcm.system-fps-show-global --section right --index 0`。
 - **显示“后台服务未运行”**：`systemctl --user start system-fps-show`。
 - **FPS 一直是 `--`**：
   1. 确认游戏通过 `fps-launch %command%` 启动；
@@ -243,7 +257,7 @@ journalctl --user -u system-fps-show -f
   4. 在线游戏可能因反作弊拒绝注入，这是预期行为。
 - **GPU 显示 `--`**：焦点进程本身不用 GPU 时正常；全局 GPU 在 NVIDIA 上来自 `nvidia-smi`，Intel / AMD 为 fdinfo 估算。
 - **温度显示 `--`**：该设备没有暴露 hwmon 传感器；Intel iGPU 常见。
-- **全屏时看不到叠加**：确认用的是本插件条目，且 `acceptsUnderFullscreen` 未被自定义修改。
+- **全屏时看不到叠加**：确认 `seedcm.system-fps-show`（焦点插件）已启用且版本正确；只有它负责全屏 Overlay。
 - **弹窗是旧内容**：`omarchy-shell shell reloadPlugins`，必要时 `omarchy restart shell`。
 
 ## 卸载
@@ -259,7 +273,8 @@ journalctl --user -u system-fps-show -f
 bin/fps-show           CLI / 守护进程入口
 bin/fps-launch         带探针启动游戏
 probe/                 C 探针：OpenGL 预加载库 + Vulkan 层
-plugin/                Omarchy 栏插件（BarWidget.qml + i18n）
+plugin/                左下焦点行插件（BarWidget.qml + i18n）
+plugin-global/         右上整机行插件（BarWidget.qml + i18n）
 src/system_fps_show/   守护进程、/proc、GPU、温度、FPS 聚合
 docs/                  架构与 FPS 说明
 tests/                 Python 单元测试

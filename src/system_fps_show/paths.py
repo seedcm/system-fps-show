@@ -11,6 +11,7 @@ import os
 
 APP_NAME = "system-fps-show"
 PLUGIN_ID = "seedcm.system-fps-show"
+GLOBAL_PLUGIN_ID = "seedcm.system-fps-show-global"
 STATE_FILE = "state.json"
 
 
@@ -61,6 +62,6 @@ def install_root() -> str:
     )
 
 
-def plugin_dir() -> str:
+def plugin_dir(plugin_id: str = PLUGIN_ID) -> str:
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "omarchy", "plugins", PLUGIN_ID)
+    return os.path.join(base, "omarchy", "plugins", plugin_id)
