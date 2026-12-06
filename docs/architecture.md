@@ -53,6 +53,13 @@
 | `cli.py` | `status` / `doctor` / `preview` / `config` |
 | `mock.py` | 固定的示例状态，供截图和 UI 测试 |
 
+## 顶栏呈现与告警
+
+- 上行固定为整机数据：CPU / GPU / 磁盘 / 内存 / 网络 / 分辨率；下行固定为焦点窗口对应的进程：名称、PID、CPU、GPU、磁盘、内存、网络、FPS、窗口分辨率。
+- 网络只有整机口径；焦点行的网络显示 `—`，因为内核没有通用的逐进程网络字节计数。
+- 阈值从 shell.json 的插件条目读取（`warnCpu`、`warnProcessCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnDiskMBps`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
+- 全屏时 bar 窗口被盖住，插件额外创建一个 `WlrLayer.Overlay` 的 `PanelWindow`，内容复用同一套两行指标；不占栏位、不抢输入。
+
 ## State JSON
 
 ```json
@@ -87,10 +94,12 @@
     "memory_process_bytes": 2147000000, "memory_used_bytes": 2800000000,
     "memory_total_bytes": 8589934592, "temperature_c": 62.0,
     "frequency_mhz": 2100.0, "power_w": 45.2, "source": "nvidia-smi",
+    "global_percent": 68.0, "global_temperature_c": 62.0, "global_frequency_mhz": 2100.0,
     "adapters": [{"name": "...", "vendor": "nvidia", "pdev": "...", "process_percent": 67.8, "system_percent": 68.0, "temperature_c": 62.0, "frequency_mhz": 2100.0}]
   },
   "memory": {
     "process_bytes": 6710000000, "process_percent": 20.3,
+    "system_percent": 40.9,
     "system_used_bytes": 13200000000, "system_total_bytes": 33067139072,
     "system_available_bytes": 19179315200,
     "swap_total_bytes": 41657765888, "swap_used_bytes": 599212032

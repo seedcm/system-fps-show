@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -223,6 +224,81 @@ class FdInfoSampler:
         return results, per_pdev
 
 
+class SystemGpuSampler(threading.Thread):
+    """Approximate whole-GPU utilisation for drivers without a global counter.
+
+    It walks every process's DRM fdinfo once per interval and sums the
+    per-context engine busy time. Contexts can overlap on one engine, so the
+    result is clamped at 100% and is an estimate, not a hardware counter.
+    """
+
+    def __init__(self, interval: float = 3.0) -> None:
+        super().__init__(name="system-gpu-sampler", daemon=True)
+        self.interval = interval
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._previous: dict[tuple[int, str], tuple[int, str, dict[str, int]]] = {}
+        self._values: dict[str, float] = {}
+
+    def _scan(self) -> None:
+        now = time.monotonic_ns()
+        current: dict[tuple[int, str], tuple[int, str, dict[str, int]]] = {}
+        totals: dict[str, float] = defaultdict(float)
+        try:
+            entries = list(os.scandir("/proc"))
+        except OSError:
+            return
+        for entry in entries:
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            fd_dir = f"/proc/{pid}/fd"
+            try:
+                fds = os.listdir(fd_dir)
+            except OSError:
+                continue
+            for fd in fds:
+                try:
+                    target = os.readlink(os.path.join(fd_dir, fd))
+                except OSError:
+                    continue
+                if not target.startswith("/dev/dri/"):
+                    continue
+                parsed = _parse_fdinfo(f"/proc/{pid}/fdinfo/{fd}")
+                if parsed is None:
+                    continue
+                pdev, engines, _ = parsed
+                old = self._previous.get((pid, fd))
+                if old is not None and old[1] == pdev:
+                    elapsed = (now - old[0]) / 1e9
+                    if elapsed > 0:
+                        util = 0.0
+                        for engine, value in engines.items():
+                            delta = max(0, value - old[2].get(engine, value))
+                            util = max(util, delta / 1e9 / elapsed * 100.0)
+                        totals[pdev] += util
+                current[(pid, fd)] = (now, pdev, engines)
+        self._previous = current
+        values = {pdev: round(clamp(value, 0.0, 100.0), 1) for pdev, value in totals.items()}
+        with self._lock:
+            self._values = values
+
+    def run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self._scan()
+            except Exception:  # noqa: BLE001 - a scan failure must not kill the thread
+                pass
+            self._stop.wait(self.interval)
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def snapshot(self) -> dict[str, float]:
+        with self._lock:
+            return dict(self._values)
+
+
 class NvidiaSampler(threading.Thread):
     def __init__(self, interval: float = 2.0) -> None:
         super().__init__(name="nvidia-sampler", daemon=True)
@@ -327,12 +403,15 @@ class GpuReader:
     def __init__(self, enable_nvidia: bool = True) -> None:
         self.adapters = discover_adapters()
         self.fd_sampler = FdInfoSampler()
+        self.system_sampler = SystemGpuSampler()
+        self.system_sampler.start()
         self.nvidia = NvidiaSampler() if enable_nvidia and shutil.which("nvidia-smi") else None
         if self.nvidia is not None:
             self.nvidia.start()
         self._adapters_by_pdev = {adapter.pdev: adapter for adapter in self.adapters}
 
     def close(self) -> None:
+        self.system_sampler.stop()
         if self.nvidia is not None:
             self.nvidia.stop()
 
@@ -373,9 +452,8 @@ class GpuReader:
         if adapter is None and self.adapters:
             adapter = self.adapters[0]
 
+        system_values = self.system_sampler.snapshot()
         system_percent = None
-        if adapter is not None and adapter.vendor == "nvidia" and nvidia and nvidia.get("available"):
-            system_percent = nvidia.get("utilization")
 
         adapter_rows = []
         for item in self.adapters:
@@ -394,6 +472,8 @@ class GpuReader:
                 row["system_percent"] = nvidia.get("utilization")
                 row["temperature_c"] = nvidia.get("temperature")
                 row["frequency_mhz"] = nvidia.get("clock_mhz")
+            elif item.pdev in system_values:
+                row["system_percent"] = system_values[item.pdev]
             if item.pdev in per_pdev:
                 row["process_percent"] = round(clamp(per_pdev[item.pdev], 0, 100), 1)
             adapter_rows.append(row)
@@ -408,10 +488,27 @@ class GpuReader:
                 temperature_c = nvidia.get("temperature")
                 frequency_mhz = nvidia.get("clock_mhz")
                 power_w = nvidia.get("power_w")
+                system_percent = nvidia.get("utilization")
             else:
                 thermal_reading = thermal.gpu_temperature(adapter.card)
                 temperature_c = thermal_reading.celsius if thermal_reading else None
                 frequency_mhz = thermal.gpu_frequency(adapter.card, adapter.vendor)
+                system_percent = system_values.get(adapter.pdev)
+        global_percent = max(
+            (row["system_percent"] for row in adapter_rows
+             if isinstance(row["system_percent"], (int, float))),
+            default=None,
+        )
+        global_temperature = max(
+            (row["temperature_c"] for row in adapter_rows
+             if isinstance(row["temperature_c"], (int, float))),
+            default=None,
+        )
+        global_frequency = max(
+            (row["frequency_mhz"] for row in adapter_rows
+             if isinstance(row["frequency_mhz"], (int, float))),
+            default=None,
+        )
         return {
             "name": (
                 (nvidia.get("name") or adapter.name)
@@ -422,6 +519,13 @@ class GpuReader:
             "pdev": adapter.pdev if adapter else "",
             "process_percent": round(clamp(primary[0], 0, 100), 1) if primary else None,
             "system_percent": round(system_percent, 1) if isinstance(system_percent, (int, float)) else None,
+            "global_percent": round(global_percent, 1) if isinstance(global_percent, (int, float)) else None,
+            "global_temperature_c": (
+                round(global_temperature, 1) if isinstance(global_temperature, (int, float)) else None
+            ),
+            "global_frequency_mhz": (
+                round(global_frequency, 0) if isinstance(global_frequency, (int, float)) else None
+            ),
             "memory_process_bytes": memory_process,
             "memory_used_bytes": nvidia.get("memory_used") if is_nvidia and nvidia else None,
             "memory_total_bytes": nvidia.get("memory_total") if is_nvidia and nvidia else None,

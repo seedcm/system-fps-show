@@ -183,6 +183,9 @@ class Collector:
                 "temperature_c": None,
                 "frequency_mhz": None,
                 "power_w": None,
+                "global_percent": None,
+                "global_temperature_c": None,
+                "global_frequency_mhz": None,
                 "source": None,
                 "adapters": [],
             }
@@ -261,6 +264,9 @@ class Collector:
                 "process_bytes": process_rss,
                 "process_percent": round(
                     (process_rss / memory["total_bytes"] * 100.0) if memory["total_bytes"] else 0.0, 1
+                ),
+                "system_percent": round(
+                    (memory["used_bytes"] / memory["total_bytes"] * 100.0) if memory["total_bytes"] else 0.0, 1
                 ),
                 "system_total_bytes": memory["total_bytes"],
                 "system_used_bytes": memory["used_bytes"],

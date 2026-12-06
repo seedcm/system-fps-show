@@ -27,6 +27,8 @@ class StateTest(unittest.TestCase):
         self.assertIn("busy_percent", state["disk"])
         self.assertIn("devices", state["disk"])
         self.assertIn("temperature_c", state["gpu"])
+        self.assertIn("global_percent", state["gpu"])
+        self.assertIn("system_percent", state["memory"])
         self.assertIn("rx_bps", state["network"])
         self.assertIn("tx_bps", state["network"])
 

@@ -43,7 +43,7 @@ def build_mock_state() -> dict:
             "rss_bytes": 6_710_000_000,
         },
         "cpu": {
-            "process_percent": 143.2,
+            "process_percent": 343.2,
             "system_percent": 22.8,
             "cores": 16,
             "load": [3.21, 2.74, 2.12],
@@ -66,6 +66,9 @@ def build_mock_state() -> dict:
             "temperature_c": 62.0,
             "frequency_mhz": 2100.0,
             "power_w": 45.2,
+            "global_percent": 68.0,
+            "global_temperature_c": 62.0,
+            "global_frequency_mhz": 2100.0,
             "source": "nvidia-smi",
             "adapters": [
                 {
@@ -91,6 +94,7 @@ def build_mock_state() -> dict:
         "memory": {
             "process_bytes": 6_710_000_000,
             "process_percent": 20.3,
+            "system_percent": 40.9,
             "system_total_bytes": 32_292_128 * 1024,
             "system_used_bytes": 13_200_000_000,
             "system_available_bytes": 19_092_128 * 1024,

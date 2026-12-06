@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -48,26 +49,52 @@ BarWidget {
     return -1
   }
 
-  readonly property var segments: {
-    var raw = String(root.setting("segments", "cpu,gpu,fps,net,mem,disk,res")).split(",")
-    var out = []
-    for (var i = 0; i < raw.length; i++) {
-      var item = raw[i].trim()
-      if (item !== "") out.push(item)
-    }
-    if (out.length === 0) out = ["cpu", "gpu", "fps", "net", "mem", "disk", "res"]
-    return out
-  }
+  readonly property bool acceptsUnderFullscreen: true
 
   readonly property bool compact: {
     var value = root.setting("compact", false)
     return root.vertical || value === true || String(value).toLowerCase() === "true"
   }
-  readonly property bool line1Visible: hasSegment("cpu") || hasSegment("gpu") || hasSegment("fps") || hasSegment("net")
-  readonly property bool line2Visible: !compact && (hasSegment("mem") || hasSegment("disk") || hasSegment("res"))
-  readonly property real cpuTemperature: isNum(cpu.temperature_c) ? Number(cpu.temperature_c) : -1
-  readonly property real gpuTemperature: isNum(gpu.temperature_c) ? Number(gpu.temperature_c) : -1
-  readonly property real diskTemperature: isNum(disk.temperature_c) ? Number(disk.temperature_c) : -1
+  readonly property bool line2Visible: !compact
+
+  // Warning thresholds. Every value is user-tunable through shell.json
+  // (omarchy bar set ... key value). 0 disables a threshold.
+  readonly property real warnCpu: Number(root.setting("warnCpu", 90))
+  readonly property real warnProcessCpu: Number(root.setting("warnProcessCpu", 300))
+  readonly property real warnGpu: Number(root.setting("warnGpu", 90))
+  readonly property real warnMem: Number(root.setting("warnMem", 90))
+  readonly property real warnTemp: Number(root.setting("warnTemp", 80))
+  readonly property real warnDisk: Number(root.setting("warnDisk", 90))
+  readonly property real warnDiskMBps: Number(root.setting("warnDiskMBps", 100))
+  readonly property real warnNetMBps: Number(root.setting("warnNetMBps", 0))
+  readonly property real warnFps: Number(root.setting("warnFps", 0))
+
+  readonly property real globalGpuPercent: isNum(gpu.global_percent)
+    ? Number(gpu.global_percent)
+    : (isNum(gpu.system_percent) ? Number(gpu.system_percent) : -1)
+  readonly property real globalGpuTemp: isNum(gpu.global_temperature_c)
+    ? Number(gpu.global_temperature_c)
+    : (isNum(gpu.temperature_c) ? Number(gpu.temperature_c) : -1)
+  readonly property real globalMemPercent: isNum(mem.system_percent)
+    ? Number(mem.system_percent)
+    : (isNum(mem.system_total_bytes) && Number(mem.system_total_bytes) > 0
+      ? Number(mem.system_used_bytes) / Number(mem.system_total_bytes) * 100 : -1)
+  readonly property real globalNetMBps: (Number(net.rx_bps || 0) + Number(net.tx_bps || 0)) / 1048576
+  readonly property real focusDiskMBps: (Number(disk.process_read_bps || 0) + Number(disk.process_write_bps || 0)) / 1048576
+
+  readonly property bool warnGlobalCpu: (warnCpu > 0 && isNum(cpu.system_percent) && Number(cpu.system_percent) >= warnCpu)
+    || (warnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= warnTemp)
+  readonly property bool warnGlobalGpu: (warnGpu > 0 && globalGpuPercent >= 0 && globalGpuPercent >= warnGpu)
+    || (warnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= warnTemp)
+  readonly property bool warnGlobalMem: warnMem > 0 && globalMemPercent >= 0 && globalMemPercent >= warnMem
+  readonly property bool warnGlobalDisk: (warnDisk > 0 && isNum(disk.busy_percent) && Number(disk.busy_percent) >= warnDisk)
+    || (warnTemp > 0 && isNum(disk.temperature_c) && Number(disk.temperature_c) >= warnTemp)
+  readonly property bool warnGlobalNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
+  readonly property bool warnFocusCpu: warnProcessCpu > 0 && cpuValue >= 0 && cpuValue >= warnProcessCpu
+  readonly property bool warnFocusGpu: warnGpu > 0 && isNum(gpu.process_percent) && Number(gpu.process_percent) >= warnGpu
+  readonly property bool warnFocusMem: warnMem > 0 && isNum(mem.process_percent) && Number(mem.process_percent) >= warnMem
+  readonly property bool warnFocusDisk: warnDiskMBps > 0 && focusDiskMBps >= warnDiskMBps
+  readonly property bool warnFocusFps: warnFps > 0 && hasFps && fpsValue < warnFps
   readonly property bool hasThermal: isNum(cpu.temperature_c) || isNum(gpu.temperature_c) || isNum(disk.temperature_c)
   readonly property real cpuDisplayValue: cpuValue >= 0 ? cpuValue
     : (fresh && isNum(cpu.system_percent) ? Number(cpu.system_percent) : -1)
@@ -125,10 +152,6 @@ BarWidget {
       .replace(/>/g, "&gt;")
   }
 
-  function hasSegment(name) {
-    return segments.indexOf(name) !== -1
-  }
-
   function bytesShort(value) {
     if (!isNum(value)) return "—"
     var units = ["B", "K", "M", "G", "T"]
@@ -153,62 +176,92 @@ BarWidget {
     return isNum(value) && Number(value) >= 0 ? " " + fmt(value, 0) + "°" : ""
   }
 
-  function fpsBar() {
-    if (!fresh) return "󰓅 --"
-    return "󰓅 " + (hasFps ? String(Math.round(fpsValue)) : "--")
+  function shortName(value) {
+    var text = String(value === null || value === undefined ? "" : value)
+    return text.length > 18 ? text.slice(0, 17) + "…" : text
   }
 
-  function cpuBar() {
-    var value = win ? cpuValue : (fresh && isNum(cpu.system_percent) ? Number(cpu.system_percent) : -1)
-    return "󰘚 " + (value >= 0 ? String(Math.round(value)) + "%" : "--") + tempSuffix(cpuTemperature)
+  function globalCpuText() {
+    var value = isNum(cpu.system_percent) ? fmt(cpu.system_percent, 0) + "%" : "--"
+    return "󰘚 " + value + tempSuffix(cpu.temperature_c)
   }
 
-  function gpuBar() {
-    var value = gpuValue
-    if (!win && isNum(gpu.system_percent)) value = Number(gpu.system_percent)
-    return "󰟽 " + (value >= 0 ? String(Math.round(value)) + "%" : "--") + tempSuffix(gpuTemperature)
+  function globalGpuText() {
+    var value = globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"
+    return "󰟽 " + value + tempSuffix(globalGpuTemp)
   }
 
-  function memBar() {
-    var value = win ? mem.process_bytes : mem.system_used_bytes
-    return "󰍛 " + bytesShort(value)
+  function globalDiskText() {
+    var rate = Number(disk.system_read_bps || 0) + Number(disk.system_write_bps || 0)
+    var text = "󰋊 " + rateShort(rate)
+    if (isNum(disk.busy_percent)) text += " " + fmt(disk.busy_percent, 0) + "%"
+    return text + tempSuffix(disk.temperature_c)
   }
 
-  function diskBar() {
-    var read = win ? Number(disk.process_read_bps || 0) : Number(disk.system_read_bps || 0)
-    var write = win ? Number(disk.process_write_bps || 0) : Number(disk.system_write_bps || 0)
-    return "󰋊 " + rateShort(read + write) + tempSuffix(diskTemperature)
+  function globalMemText() {
+    if (!isNum(mem.system_total_bytes)) return "󰍛 --"
+    return "󰍛 " + bytesShort(mem.system_used_bytes) + "/" + bytesShort(mem.system_total_bytes)
   }
 
-  function resBar() {
-    return "󰍹 " + (disp ? String(disp.width) + "×" + String(disp.height) : "--")
-  }
-
-  function netBar() {
-    if (!fresh) return "󰛳 --"
+  function globalNetText() {
     return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
+  }
+
+  function globalResText() {
+    if (!disp) return "󰍹 --"
+    return "󰍹 " + String(disp.width) + "×" + String(disp.height)
+      + "@" + fmt(disp.refresh_hz, 0)
+  }
+
+  function focusNameText() {
+    if (!win) return "󰣆 " + strings.t("noWindow")
+    return "󰣆 " + shortName(proc.name || win.class || "") + " " + String(win.pid || "")
+  }
+
+  function focusCpuText() {
+    return "󰘚 " + (cpuValue >= 0 ? fmt(cpuValue, 0) + "%" : "--")
+  }
+
+  function focusGpuText() {
+    var value = isNum(gpu.process_percent) ? fmt(gpu.process_percent, 0) + "%" : "--"
+    if (isNum(gpu.memory_process_bytes) && Number(gpu.memory_process_bytes) > 0)
+      value += " " + bytesShort(gpu.memory_process_bytes)
+    return "󰟽 " + value
+  }
+
+  function focusDiskText() {
+    var rate = Number(disk.process_read_bps || 0) + Number(disk.process_write_bps || 0)
+    return "󰋊 " + rateShort(rate)
+  }
+
+  function focusMemText() {
+    return "󰍛 " + bytesShort(mem.process_bytes)
+  }
+
+  function focusNetText() {
+    // The kernel has no per-process network byte counter without eBPF.
+    return "󰛳 —"
+  }
+
+  function focusFpsText() {
+    return "󰓅 " + (hasFps ? fmt(fpsValue, 0) : "--")
+  }
+
+  function focusResText() {
+    if (!win || !win.size) return "󰍹 --"
+    return "󰍹 " + String(win.size.width) + "×" + String(win.size.height)
   }
 
   function tooltipText() {
     if (!fresh) return strings.t("daemonDown")
     var parts = [win ? (win.title || win.class || strings.t("noWindow")) : strings.t("noWindow")]
-    if (hasFps) parts.push(strings.t("fps") + " " + String(Math.round(fpsValue)))
-    if (cpuValue >= 0 || cpuTemperature >= 0) {
-      var cpuPart = strings.t("cpu") + " " + (cpuValue >= 0 ? String(Math.round(cpuValue)) + "%" : "")
-      if (cpuTemperature >= 0) cpuPart += " " + fmt(cpuTemperature, 0) + "°C"
-      parts.push(cpuPart.trim())
-    }
-    if (gpuValue >= 0 || gpuTemperature >= 0) {
-      var gpuPart = strings.t("gpu") + " " + (gpuValue >= 0 ? String(Math.round(gpuValue)) + "%" : "")
-      if (gpuTemperature >= 0) gpuPart += " " + fmt(gpuTemperature, 0) + "°C"
-      parts.push(gpuPart.trim())
-    }
-    parts.push(strings.t("memory") + " " + bytesShort(win ? mem.process_bytes : mem.system_used_bytes))
-    var read = win ? disk.process_read_bps : disk.system_read_bps
-    var write = win ? disk.process_write_bps : disk.system_write_bps
-    var diskPart = strings.t("disk") + " " + rateShort((Number(read) || 0) + (Number(write) || 0))
-    if (diskTemperature >= 0) diskPart += " " + fmt(diskTemperature, 0) + "°C"
-    parts.push(diskPart)
+    if (hasFps) parts.push(strings.t("fps") + " " + fmt(fpsValue, 0))
+    if (isNum(cpu.system_percent)) parts.push("CPU " + fmt(cpu.system_percent, 0) + "%")
+    if (isNum(cpu.temperature_c)) parts.push("CPU " + fmt(cpu.temperature_c, 0) + "°C")
+    if (globalGpuPercent >= 0) parts.push("GPU " + fmt(globalGpuPercent, 0) + "%")
+    if (globalGpuTemp >= 0) parts.push("GPU " + fmt(globalGpuTemp, 0) + "°C")
+    if (isNum(mem.system_percent)) parts.push("内存 " + fmt(mem.system_percent, 0) + "%")
+    if (isNum(net.rx_bps)) parts.push("网络 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps))
     if (disp) parts.push(String(disp.width) + "×" + String(disp.height))
     return sanitize(parts.join("  ·  "))
   }
@@ -468,111 +521,22 @@ BarWidget {
     onTriggered: root.copied = false
   }
 
+
+
   Item {
     id: barContent
     anchors.centerIn: parent
-    width: barColumn.width
-    height: barColumn.height
+    width: barMetrics.width
+    height: barMetrics.height
     opacity: mouseArea.pressed ? 0.55 : 1
 
     Behavior on opacity {
       NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
     }
 
-
-    Item {
-      id: barColumn
-      width: Math.max(row1.implicitWidth, row2.visible ? row2.implicitWidth : 0)
-      height: root.line2Visible ? Style.space(24) : Style.space(13)
-
-      Row {
-        id: row1
-        visible: root.line1Visible || !root.fresh
-        y: 0
-        height: Style.space(13)
-        spacing: Style.space(7)
-
-        Text {
-          textFormat: Text.PlainText
-          visible: root.fresh && root.hasSegment("cpu")
-          text: root.cpuBar()
-          color: root.uiFg
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Style.font.caption
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.fresh && root.hasSegment("gpu")
-          text: root.gpuBar()
-          color: root.uiFg
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Style.font.caption
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.hasSegment("fps") || !root.fresh
-          text: root.fpsBar()
-          color: Commons.Color.accent
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Style.font.caption
-          font.bold: true
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.fresh && root.hasSegment("net")
-          text: root.netBar()
-          color: root.uiFg
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Style.font.caption
-        }
-      }
-
-      Row {
-        id: row2
-        visible: root.fresh && root.line2Visible
-        y: row1.visible ? Style.space(13) : 0
-        height: Style.space(11)
-        spacing: Style.space(7)
-
-        Text {
-          textFormat: Text.PlainText
-          visible: root.hasSegment("mem")
-          text: root.memBar()
-          color: Qt.darker(root.uiFg, 1.45)
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Math.max(8, Style.font.caption - 1)
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.hasSegment("disk")
-          text: root.diskBar()
-          color: Qt.darker(root.uiFg, 1.45)
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Math.max(8, Style.font.caption - 1)
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.hasSegment("res")
-          text: root.resBar()
-          color: Qt.darker(root.uiFg, 1.45)
-          height: parent.height
-          verticalAlignment: Text.AlignVCenter
-          font.family: root.uiFont
-          font.pixelSize: Math.max(8, Style.font.caption - 1)
-        }
-      }
+    MetricsStack {
+      id: barMetrics
+      showFocus: root.line2Visible
     }
   }
 
@@ -590,12 +554,50 @@ BarWidget {
     onExited: if (root.bar) root.bar.hideTooltip(root)
   }
 
+  PanelWindow {
+    id: fullscreenOverlay
+    visible: root.underFullscreen
+    screen: root.QsWindow.window ? root.QsWindow.window.screen : null
+    color: "transparent"
+    WlrLayershell.namespace: "system-fps-overlay"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    mask: Region {}
+
+    anchors {
+      top: true
+      left: true
+      right: true
+      bottom: true
+    }
+
+    Rectangle {
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.margins: Style.space(8)
+      width: overlayMetrics.width + Style.space(14)
+      height: overlayMetrics.height + Style.space(8)
+      radius: Style.cornerRadius
+      color: Qt.rgba(0.04, 0.05, 0.07, 0.84)
+      border.color: Commons.Color.accent
+      border.width: 1
+
+      MetricsStack {
+        id: overlayMetrics
+        anchors.centerIn: parent
+        showFocus: true
+      }
+    }
+  }
+
   PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
+    margin: Style.space(12)
     contentWidth: popup.fittedContentWidth(Style.space(420))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
@@ -856,6 +858,77 @@ BarWidget {
           onClicked: root.restartDaemon()
         }
       }
+    }
+  }
+
+  component MetricsStack: Item {
+    id: stack
+    property bool showFocus: true
+    width: Math.max(topLine.implicitWidth, showFocus ? focusLine.implicitWidth : 0)
+    height: showFocus ? 25 : 13
+
+    Row {
+      id: topLine
+      y: 0
+      height: 13
+      spacing: Style.space(6)
+
+      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; fontSize: Style.font.caption }
+      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; fontSize: Style.font.caption }
+      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; fontSize: Style.font.caption }
+      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; fontSize: Style.font.caption }
+      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; fontSize: Style.font.caption }
+      BarMetric { text: root.globalResText(); fontSize: Style.font.caption }
+    }
+
+    Row {
+      id: focusLine
+      visible: stack.showFocus
+      y: 13
+      height: 12
+      spacing: Style.space(6)
+
+      BarMetric { text: root.focusNameText(); bold: true; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusDiskText(); warning: root.warnFocusDisk; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusMemText(); warning: root.warnFocusMem; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusNetText(); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric {
+        text: root.focusFpsText()
+        warning: root.warnFocusFps
+        foreground: Commons.Color.accent
+        bold: true
+        fontSize: Math.max(8, Style.font.caption - 1)
+      }
+      BarMetric { text: root.focusResText(); fontSize: Math.max(8, Style.font.caption - 1) }
+    }
+  }
+
+  component BarMetric: Rectangle {
+    id: metric
+    property string text: ""
+    property bool warning: false
+    property bool bold: false
+    property real fontSize: Style.font.caption
+    property color foreground: root.uiFg
+    implicitWidth: label.implicitWidth + (warning ? Style.space(4) : 0)
+    implicitHeight: 12
+    width: implicitWidth
+    height: 12
+    radius: Style.space(2)
+    color: warning ? "#f2c94c" : "transparent"
+
+    Text {
+      id: label
+      anchors.centerIn: parent
+      text: metric.text
+      textFormat: Text.PlainText
+      color: metric.warning ? "#17140b" : metric.foreground
+      font.family: root.uiFont
+      font.pixelSize: metric.fontSize
+      font.bold: metric.bold
+      verticalAlignment: Text.AlignVCenter
     }
   }
 

@@ -1,20 +1,22 @@
 # FPS 显示器 · system-fps-show
 
-在 Omarchy 顶栏右侧实时显示**当前焦点窗口的 FPS、处理器、显卡、网络速度**，以及它背后的内存、硬盘和分辨率。点一下就能展开详情；没有焦点窗口时也能看到整机状态。
+在 Omarchy 顶栏右侧显示两行信息：**上面一行是整机状态，下面一行是当前焦点窗口/进程的状态**。包含 CPU、GPU、硬盘、内存、网络速度、温度、FPS 和分辨率；点一下展开完整详情。
 
 ![顶栏与详情弹窗](docs/screenshot.png)
 
 ## 特性
 
+- **两行分工**：上行只显示整机数据，下行只显示焦点窗口对应的进程数据，不会把两者混在一起。
 - **焦点窗口级 FPS**：通过自带的 OpenGL / Vulkan 探针统计真实呈现帧数，游戏（含 Steam / Proton 下的 Vulkan 游戏）也能拿到，不只显示刷新率。
 - **进程树聚合**：窗口进程、Wine/Proton 子进程、启动器的 CPU / 内存 / 硬盘 IO 都算在一起。
-- **处理器**：进程 CPU、整机 CPU、封装温度、当前/最高频率、调度器、线程数、负载。
-- **显卡**：Intel / AMD 走 DRM fdinfo 的每进程 GPU 时间；NVIDIA 走 `nvidia-smi pmon`。同时显示整卡利用率、显存、温度、频率和功耗（驱动支持时）。
-- **内存**：进程 RSS 及占整机比例、整机已用 / 总量、Swap 用量。
-- **硬盘**：进程读写吞吐、整机读写吞吐、磁盘忙碌比例、每块 NVMe / SATA 盘温度、挂载点用量。
-- **温度**：CPU 封装、GPU、硬盘温度集中成一行；温度是设备级读数，不是“某个进程的份额”。
-- **网络**：整机实时下行 / 上行速度，弹窗里列出活跃网卡的速率；Linux 没有通用的“每进程网络字节数”，所以这里是整机口径。
-- **分辨率**：物理分辨率、刷新率、缩放，以及窗口尺寸。
+- **处理器**：整机 CPU、封装温度；焦点进程 CPU、线程数、负载。
+- **显卡**：Intel / AMD 走 DRM fdinfo 的每进程 GPU 时间和全进程引擎忙碌估算；NVIDIA 走 `nvidia-smi` 的整卡利用率与 `pmon` 的每进程利用率。包含温度、频率、显存、功耗（驱动支持时）。
+- **内存**：整机已用 / 总量；焦点进程 RSS 及占整机比例；Swap。
+- **硬盘**：整机读写吞吐、忙碌比例、盘温、挂载点用量；焦点进程读写吞吐。
+- **网络**：整机实时下行 / 上行速度，弹窗里列出活跃网卡。Linux 没有通用的“每进程网络字节数”，所以下行焦点行的网络是 `—`，上行整机行才有数值。
+- **温度**：CPU 封装、GPU、硬盘温度显示在上行整机行；温度是设备级读数，不是“某个进程的份额”。
+- **全屏叠加**：检测到全屏窗口时，在屏幕右上角显示一份同样的两行信息（独立 Overlay 层），不会被全屏应用盖住。
+- **黄色告警**：CPU / GPU / 内存 / 温度 / 磁盘 / 网络 / 低 FPS 超过阈值时，对应小块的背景变黄。
 - **不轮询 shell 命令**：后台守护进程直接读 `/proc`、DRM fdinfo 和 Hyprland IPC，每 0.5 秒原子更新一份 `state.json`，插件只读这个小文件。
 - 中英文界面跟随 Omarchy 语言设置；跟随主题色、字体、动画和栏位置。
 
@@ -34,7 +36,7 @@ cd system-fps-show
 2. 把守护进程装到 `~/.local/lib/system-fps-show`；
 3. 安装 `fps-show`、`fps-launch` 两个命令；
 4. 安装并启动 `system-fps-show.service`（systemd 用户服务，登录自启）；
-5. 把 `seedcm.system-fps-show` 插件放到 `~/.config/omarchy/plugins/`，并插入顶栏右侧（`omarchy.monitor` 之后）。
+5. 把 `seedcm.system-fps-show` 插件放到 `~/.config/omarchy/plugins/`，并插入顶栏右侧最前面（天气与托盘之间，托盘之前）。
 
 可选参数：
 
@@ -57,18 +59,19 @@ fps-show status
 
 ### 顶栏
 
-右侧默认显示两行：
+顶栏固定两行，位置在**天气与托盘之间**（右侧 section 的第一个）：
 
 ```
-󰘚 143% 51°   󰟽 68% 62°   󰓅 118   󰛳 ↓1.5M/s ↑234K/s
-󰍛 6.2G   󰋊 13.6M/s 44°   󰍹 3072×1920
+󰘚 2% 47°  󰟽 34% 41°  󰋊 0B/s 0% 45°  󰍛 14.1G/30.8G  󰛳 ↓14K/s ↑391B/s  󰍹 3072×1920@165
+󰣆 qml6 315075  󰘚 0%  󰟽 0%  󰋊 0B/s  󰍛 142.4M  󰛳 —  󰓅 —  󰍹 2304×1440
 ```
 
-第一行是焦点进程的 CPU（带封装温度）、GPU（带温度）、FPS，以及整机网络下行/上行速度；第二行是焦点进程内存、焦点进程磁盘读写合计（带最高硬盘温度）和分辨率。没有焦点窗口时，CPU / GPU / 内存 / 硬盘自动显示整机值。
+- **上行（整机）**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络下行/上行、显示器分辨率/刷新率。
+- **下行（焦点窗口/进程）**：进程名 + PID、该进程 CPU、该进程 GPU（有进程级显存时附带）、该进程磁盘读写、该进程内存、FPS、窗口分辨率。
+- 网络上行是整机口径；下行焦点进程的网络显示 `—`，因为 Linux 内核没有通用的逐进程网络字节计数接口（详见下方“网络口径”）。
+- 左键：打开详情弹窗；右键：立即刷新状态。
 
-- 左键：打开详情弹窗（再次左键或点外面关闭）。
-- 右键：立即重新读取状态。
-- 也可以从命令行开关弹窗：
+命令行开关弹窗：
 
 ```bash
 omarchy-shell seedcm.system-fps-show toggle
@@ -76,21 +79,55 @@ omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
 ```
 
-默认全开（`cpu,gpu,fps,net,mem,disk,res`），可以按需裁剪：
-
-```bash
-omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps"
-omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps,net"
-omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps,net,mem,disk,res"
-```
-
-如果只要第一行（CPU / GPU / FPS / 网络）、隐藏内存/硬盘/分辨率，可以打开紧凑模式：
+只看整机行、隐藏焦点行：
 
 ```bash
 omarchy bar set seedcm.system-fps-show compact true
 ```
 
-`mem` 是焦点进程内存，`disk` 是焦点进程读写合计，`res` 是当前输出分辨率；没有焦点窗口时自动切换为整机值。
+### 告警阈值
+
+每个数值块都可以单独设置告警阈值。超过阈值时该块背景变黄、文字变深色：
+
+| 设置 | 默认 | 判定 |
+| --- | --- | --- |
+| `warnCpu` | 90 | 整机 CPU% |
+| `warnProcessCpu` | 300 | 焦点进程 CPU%（多核合计，可超过 100） |
+| `warnGpu` | 90 | 整机 GPU%，或焦点进程 GPU% |
+| `warnMem` | 90 | 整机内存已用%，或焦点进程占整机内存% |
+| `warnTemp` | 80 | CPU / GPU / 硬盘温度 °C |
+| `warnDisk` | 90 | 整机磁盘忙碌 % |
+| `warnDiskMBps` | 100 | 焦点进程磁盘读写合计 MiB/s |
+| `warnNetMBps` | 0 | 整机网络合计 MiB/s；0 关闭 |
+| `warnFps` | 0 | 焦点 FPS 低于此值；0 关闭 |
+
+任意一项设为 `0` 即关闭该项告警。示例：
+
+```bash
+omarchy bar set seedcm.system-fps-show warnCpu 80
+omarchy bar set seedcm.system-fps-show warnProcessCpu 250
+omarchy bar set seedcm.system-fps-show warnGpu 85
+omarchy bar set seedcm.system-fps-show warnMem 85
+omarchy bar set seedcm.system-fps-show warnTemp 75
+omarchy bar set seedcm.system-fps-show warnDisk 80
+omarchy bar set seedcm.system-fps-show warnDiskMBps 50
+omarchy bar set seedcm.system-fps-show warnNetMBps 10
+omarchy bar set seedcm.system-fps-show warnFps 30
+```
+
+阈值写在 `~/.config/omarchy/shell.json` 的插件条目里，保存即热加载。
+
+### 全屏应用
+
+全屏窗口会盖住顶栏，插件会额外显示一个右上角 Overlay 小条（独立的 WlrLayer.Overlay 表面，不占栏位、不抢输入），内容与两行完全一致；退出全屏后自动隐藏。
+
+![全屏叠加](docs/fullscreen.png)
+
+### 网络口径
+
+上行整机行使用 /proc/net/dev 统计所有物理网卡的收发速率（跳过 lo 和 veth / docker / br- 等容器虚拟接口）。
+
+下行焦点行显示 —：Linux 没有免 root 的通用逐进程网络字节计数，/proc/<pid>/net/dev 是网络命名空间级而不是进程级；要做到游戏进程级需要 eBPF/nethogs（通常要 root）。这里不拿整机数字冒充进程数字。
 
 把插件挪到其它位置：
 
@@ -187,6 +224,7 @@ systemctl --user restart system-fps-show.service
 | 内存 | `/proc/meminfo`、`/proc/<pid>/status` |
 | 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs`；温度走 `nvme` / `drivetemp` hwmon |
 | 网络 | `/proc/net/dev`（跳过 lo 和常见的容器虚拟网卡，整机口径） |
+| 全屏叠加 | 独立的 WlrLayer.Overlay PanelWindow，由栏的 underFullscreen 状态驱动 |
 | 分辨率 | Hyprland 显示器 `width/height/refreshRate/scale` + 窗口 `size` |
 
 守护进程的单一输出是：
