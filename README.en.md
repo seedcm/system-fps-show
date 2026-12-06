@@ -141,21 +141,22 @@ Left-click a specific metric in either row (CPU, GPU, disk, memory, network, res
 
 ### Keyboard shortcuts
 
-The shortcuts are written idempotently to `~/.config/hypr/bindings.lua` by the installer:
+There is one entry key, then a second-level FPS key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
 
-| Shortcut | Action |
+| Key | Action |
 | --- | --- |
-| `Super+Alt+F` | Open display settings |
-| `Super+Alt+O` | Open system overview |
-| `Super+Alt+M` | Toggle merged rows |
-| `Super+Alt+T` | Swap top/bottom order |
-| `Super+Alt+J / K` | Toggle focus row / global row |
-| `Super+Alt+1…6` | Global CPU/GPU/disk/memory/network/resolution detail |
-| `Super+Alt+Shift+1…6` | Focus name/PID/CPU/GPU/network/FPS detail |
-| `Super+Alt+Ctrl+1…6` | Toggle focus row items |
-| `Super+Alt+Ctrl+Shift+1…6` | Toggle global row items |
+| `Super+Alt+P` | Enter FPS shortcut mode |
+| `S` | Open display settings |
+| `O` | Open system overview |
+| `M / T` | Toggle merged rows / swap order |
+| `J / K` | Toggle focus row / global row |
+| `1…6` | Global CPU/GPU/disk/memory/network/resolution detail |
+| `Shift+1…6` | Focus name/PID/CPU/GPU/network/FPS detail |
+| `Ctrl+1…6` | Toggle focus row items |
+| `Ctrl+Shift+1…6` | Toggle global row items |
+| `Esc` | Leave FPS shortcut mode |
 
-The same hint appears at the bottom of the overview and settings popups.
+The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Submap keys only exist inside the mode. The same hint appears at the bottom of the overview and settings popups.
 
 ### Warning thresholds
 

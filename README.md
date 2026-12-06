@@ -140,21 +140,22 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 
 ### 键盘快捷键
 
-不使用鼠标也能操作。快捷键写入 `~/.config/hypr/bindings.lua`，安装脚本会幂等添加：
+只保留一个入口键，进入 FPS 快捷键子映射后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
 
-| 快捷键 | 功能 |
+| 按键 | 功能 |
 | --- | --- |
-| `Super+Alt+F` | 打开显示设置 |
-| `Super+Alt+O` | 打开系统概览 |
-| `Super+Alt+M` | 开关合并双行 |
-| `Super+Alt+T` | 切换上下顺序 |
-| `Super+Alt+J / K` | 开关焦点行 / 整机行 |
-| `Super+Alt+1…6` | 整机 CPU/GPU/硬盘/内存/网络/分辨率详情 |
-| `Super+Alt+Shift+1…6` | 焦点 名称/PID/CPU/GPU/网络/FPS 详情 |
-| `Super+Alt+Ctrl+1…6` | 开关焦点行各显示项 |
-| `Super+Alt+Ctrl+Shift+1…6` | 开关整机行各显示项 |
+| `Super+Alt+P` | 进入 FPS 快捷键模式 |
+| `S` | 打开显示设置 |
+| `O` | 打开系统概览 |
+| `M / T` | 开关合并双行 / 切换上下顺序 |
+| `J / K` | 开关焦点行 / 整机行 |
+| `1…6` | 整机 CPU/GPU/硬盘/内存/网络/分辨率详情 |
+| `Shift+1…6` | 焦点 名称/PID/CPU/GPU/网络/FPS 详情 |
+| `Ctrl+1…6` | 开关焦点行各显示项 |
+| `Ctrl+Shift+1…6` | 开关整机行各显示项 |
+| `Esc` | 退出 FPS 快捷键模式 |
 
-概览和设置弹窗底部也会显示这组按键提示。
+入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；子映射内的按键只在模式中生效。概览和设置弹窗底部也会显示这组提示。
 
 ### 告警阈值
 

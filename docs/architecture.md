@@ -157,8 +157,8 @@
 
 ## 快捷键
 
-- 打开设置 `Super+Alt+F`，概览 `Super+Alt+O`；合并/顺序/整行/单项开关由 ShellIpc 动作 + Hyprland bindings.lua 执行。
-- 指标详情：整机 `Super+Alt+1..6`，焦点 `Super+Alt+Shift+1..6`；具体绑定由 `hypr/fps-shortcuts.lua` 安装。
+- 统一入口 `Super+Alt+P` 进入 `fps` 子映射，再用 `S` 设置、`O` 概览、`M/T` 合并/顺序、`J/K` 整行开关；`Esc` 退出。
+- 指标详情：子映射内 `1..6` 为整机，`Shift+1..6` 为焦点；`Ctrl+1..6` / `Ctrl+Shift+1..6` 切换焦点/整机显示项。具体绑定由 `hypr/fps-shortcuts.lua` 安装。
 
 ## 安全
 
