@@ -122,11 +122,16 @@ def disk_temperatures() -> list[dict[str, object]]:
             candidate = f"{device}n1"
             if os.path.exists(os.path.join("/sys/class/block", candidate)):
                 block = candidate
+        temperature = composite[1]
+        # Some virtual/CI hwmon nodes report absolute zero or other sentinel
+        # values; do not surface them as real disk temperatures.
+        if not -40.0 < temperature < 200.0:
+            continue
         model = read_text(os.path.join("/sys/class/block", block, "device", "model")).strip()
         devices[block] = {
             "name": block,
             "model": model,
-            "temperature_c": round(composite[1], 1),
+            "temperature_c": round(temperature, 1),
             "sensor": composite[0] or name,
             "source": name,
         }
