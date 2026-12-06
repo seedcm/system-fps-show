@@ -16,6 +16,7 @@ BarWidget {
   property bool infoOpen: false
   property bool settingsOpen: false
   property double clockNow: Date.now()
+  property string infoKey: ""
   property var mergedState: null
   property var mergedOrderState: null
 
@@ -33,6 +34,7 @@ BarWidget {
   readonly property var mem: hasSnapshot ? (snapshot.memory || ({})) : ({})
   readonly property var disk: hasSnapshot ? (snapshot.disk || ({})) : ({})
   readonly property var net: hasSnapshot ? (snapshot.network || ({})) : ({})
+  readonly property var netProcess: hasSnapshot ? (net.process || ({})) : ({})
   readonly property var disp: hasSnapshot ? (snapshot.display || null) : null
   readonly property var win: hasSnapshot ? (snapshot.window || null) : null
   readonly property var proc: hasSnapshot ? (snapshot.process || ({})) : ({})
@@ -76,12 +78,13 @@ BarWidget {
   readonly property real focusWarnGpu: entryNumber(focusEntry, "warnGpu", 90)
   readonly property real focusWarnTemp: entryNumber(focusEntry, "warnTemp", 80)
   readonly property real focusWarnNetMBps: entryNumber(focusEntry, "warnNetMBps", 0)
+  readonly property real focusNetMBps: (Number(netProcess.rx_bps || 0) + Number(netProcess.tx_bps || 0)) / 1048576
   readonly property real focusWarnFps: entryNumber(focusEntry, "warnFps", 0)
   readonly property bool warnFocusCpu: (focusWarnProcessCpu > 0 && focusCpuValue >= 0 && focusCpuValue >= focusWarnProcessCpu)
     || (focusWarnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= focusWarnTemp)
   readonly property bool warnFocusGpu: (focusWarnGpu > 0 && focusGpuValue >= 0 && focusGpuValue >= focusWarnGpu)
     || (focusWarnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= focusWarnTemp)
-  readonly property bool warnFocusNet: focusWarnNetMBps > 0 && globalNetMBps >= focusWarnNetMBps
+  readonly property bool warnFocusNet: focusWarnNetMBps > 0 && focusNetMBps >= focusWarnNetMBps
   readonly property bool warnFocusFps: focusWarnFps > 0 && hasFps && fpsValue < focusWarnFps
 
   readonly property bool fresh: hasSnapshot
@@ -203,7 +206,9 @@ BarWidget {
   }
 
   function focusNetText() {
-    return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
+    if (netProcess.available !== true || Number(netProcess.sockets || 0) <= 0)
+      return "󰛳 --"
+    return "󰛳 ↓" + rateShort(netProcess.rx_bps) + " ↑" + rateShort(netProcess.tx_bps)
   }
 
   function focusFpsText() {
@@ -423,9 +428,108 @@ BarWidget {
     }
   }
 
-  function openInfo() {
+  function openInfo(metric) {
+    infoKey = typeof metric === "string" ? metric : ""
     infoOpen = true
     settingsOpen = false
+  }
+
+  function detailTitle() {
+    if (infoKey === "globalCpu") return strings.t("cpu") + " · " + strings.t("details")
+    if (infoKey === "globalGpu") return strings.t("gpu") + " · " + strings.t("details")
+    if (infoKey === "globalDisk") return strings.t("disk") + " · " + strings.t("details")
+    if (infoKey === "globalMem") return strings.t("memory") + " · " + strings.t("details")
+    if (infoKey === "globalNet") return strings.t("network") + " · " + strings.t("details")
+    if (infoKey === "globalRes") return strings.t("resolution") + " · " + strings.t("details")
+    if (infoKey === "focusName") return strings.t("showName") + " · " + strings.t("details")
+    if (infoKey === "focusPid") return "PID · " + strings.t("details")
+    if (infoKey === "focusCpu") return strings.t("cpu") + " · " + strings.t("details")
+    if (infoKey === "focusGpu") return strings.t("gpu") + " · " + strings.t("details")
+    if (infoKey === "focusNet") return strings.t("network") + " · " + strings.t("details")
+    if (infoKey === "focusFps") return "FPS · " + strings.t("details")
+    return ""
+  }
+
+  function detailText() {
+    var lines = []
+    if (infoKey === "globalCpu") {
+      lines.push("system " + fmt(cpu.system_percent, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C  "
+        + fmt(cpu.frequency_mhz, 0) + " MHz  " + fmt(cpu.cores, 0) + " cores")
+      if (cpu.load) lines.push("load " + cpu.load.join(" / "))
+      lines.push("focus " + fmt(focusCpuValue, 1) + "%  RSS " + bytesShort(proc.rss_bytes)
+        + "  threads " + fmt(proc.threads, 0))
+    } else if (infoKey === "globalGpu") {
+      var adapters = gpu.adapters || []
+      for (var i = 0; i < adapters.length; i++) {
+        var a = adapters[i]
+        lines.push(String(a.name) + "  " + fmt(a.system_percent, 1) + "%  "
+          + fmt(a.temperature_c, 0) + "°C  " + fmt(a.frequency_mhz, 0) + " MHz")
+      }
+      lines.push("focus " + fmt(focusGpuValue, 1) + "%  VRAM " + bytesShort(gpu.memory_process_bytes))
+      if (isNum(gpu.power_w)) lines.push("power " + fmt(gpu.power_w, 1) + " W")
+    } else if (infoKey === "globalDisk") {
+      lines.push("R " + rateShort(disk.system_read_bps) + "  W " + rateShort(disk.system_write_bps)
+        + "  busy " + fmt(disk.busy_percent, 1) + "%  " + fmt(disk.temperature_c, 0) + "°C")
+      var devices = disk.devices || []
+      for (var d = 0; d < devices.length; d++)
+        lines.push(String(devices[d].name) + "  " + fmt(devices[d].temperature_c, 0) + "°C  " + String(devices[d].model || ""))
+      var paths = disk.paths || []
+      for (var q = 0; q < paths.length; q++)
+        lines.push(String(paths[q].path) + "  " + fmt(paths[q].used_percent, 1) + "% used  " + bytesShort(paths[q].free_bytes) + " free")
+    } else if (infoKey === "globalMem") {
+      lines.push(bytesShort(mem.system_used_bytes) + " / " + bytesShort(mem.system_total_bytes)
+        + "  " + fmt(mem.system_percent, 1) + "%")
+      lines.push("swap " + bytesShort(mem.swap_used_bytes) + " / " + bytesShort(mem.swap_total_bytes))
+      lines.push("focus " + bytesShort(mem.process_bytes) + "  " + fmt(mem.process_percent, 1) + "%")
+    } else if (infoKey === "globalNet") {
+      lines.push("system ↓ " + rateShort(net.rx_bps) + "  ↑ " + rateShort(net.tx_bps))
+      var interfaces = net.interfaces || []
+      for (var n = 0; n < interfaces.length; n++)
+        lines.push(String(interfaces[n].name) + "  ↓ " + rateShort(interfaces[n].rx_bps) + "  ↑ " + rateShort(interfaces[n].tx_bps))
+      lines.push("focus TCP ↓ " + rateShort(netProcess.rx_bps) + "  ↑ " + rateShort(netProcess.tx_bps)
+        + "  sockets " + fmt(netProcess.sockets, 0))
+    } else if (infoKey === "globalRes") {
+      lines.push(disp ? String(disp.width) + "×" + String(disp.height) + " @ " + fmt(disp.refresh_hz, 0) + " Hz" : "—")
+      lines.push("monitor " + String(disp ? (disp.name || "—") : "—") + "  scale " + fmt(disp ? disp.scale : null, 2))
+    } else if (infoKey === "focusName") {
+      lines.push("window " + String(win ? (win.title || "—") : "—"))
+      lines.push("class " + String(win ? (win.class || "—") : "—") + "  process " + String(proc.name || "—"))
+      if (proc.cmdline) lines.push("cmd " + shortName(String(proc.cmdline)))
+    } else if (infoKey === "focusPid") {
+      lines.push("pid " + String(win ? (win.pid || "—") : "—") + "  threads " + fmt(proc.threads, 0))
+      lines.push("tree " + fmt(proc.pids_total, 0) + " pids  " + (proc.pids ? proc.pids.join(", ") : "—"))
+    } else if (infoKey === "focusCpu") {
+      lines.push("focus " + fmt(focusCpuValue, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C"
+        + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
+      lines.push("device temperature is shared, not process-attributed")
+    } else if (infoKey === "focusGpu") {
+      lines.push("focus " + fmt(focusGpuValue, 1) + "%  VRAM " + bytesShort(gpu.memory_process_bytes)
+        + "  device " + fmt(globalGpuPercent, 1) + "%")
+      lines.push(String(gpu.name || "—"))
+    } else if (infoKey === "focusNet") {
+      if (netProcess.available !== true) {
+        lines.push("ss unavailable")
+      } else {
+        lines.push("TCP ↓ " + rateShort(netProcess.rx_bps) + "  ↑ " + rateShort(netProcess.tx_bps)
+          + "  sockets " + fmt(netProcess.sockets, 0))
+        lines.push("process TCP only · source ss · UDP is not counted")
+      }
+    } else if (infoKey === "focusFps") {
+      if (hasFps) {
+        lines.push(fmt(fpsValue, 1) + " FPS  frame " + fmt(fps.frametime_ms, 2) + " ms")
+        lines.push("source " + String(fps.source || "—") + "  api " + String(fps.api || "—")
+          + "  pid " + String(fps.pid || "—") + "  frames " + fmt(fps.frames, 0))
+        var hist = fps.history || []
+        if (hist.length) {
+          var sum = 0
+          for (var h = 0; h < hist.length; h++) sum += Number(hist[h])
+          lines.push("history avg " + fmt(sum / hist.length, 1) + " FPS")
+        }
+      } else {
+        lines.push("FPS unavailable — launch with fps-launch %command%")
+      }
+    }
+    return lines.join("\n")
   }
 
   function openSettings() {
@@ -443,10 +547,42 @@ BarWidget {
 
   ShellIpc {
     target: "seedcm.system-fps-show-global"
-    function openInfo(): void { root.openInfo() }
+    function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
     function close(): void { root.close() }
     function refresh(): void { stateFile.reload() }
+
+    function openGlobalCpu(): void { root.openInfo("globalCpu") }
+    function openGlobalGpu(): void { root.openInfo("globalGpu") }
+    function openGlobalDisk(): void { root.openInfo("globalDisk") }
+    function openGlobalMem(): void { root.openInfo("globalMem") }
+    function openGlobalNet(): void { root.openInfo("globalNet") }
+    function openGlobalRes(): void { root.openInfo("globalRes") }
+    function openFocusName(): void { root.openInfo("focusName") }
+    function openFocusPid(): void { root.openInfo("focusPid") }
+    function openFocusCpu(): void { root.openInfo("focusCpu") }
+    function openFocusGpu(): void { root.openInfo("focusGpu") }
+    function openFocusNet(): void { root.openInfo("focusNet") }
+    function openFocusFps(): void { root.openInfo("focusFps") }
+
+    function toggleMerge(): void { root.setMerged(!root.merged) }
+    function toggleOrder(): void { root.setMergedOrder(root.mergedOrder === "focusTop" ? "globalTop" : "focusTop") }
+    function toggleFocusRow(): void { root.setFlag("focus", "rowVisible", !root.showFocusRow) }
+    function toggleGlobalRow(): void { root.setFlag("global", "rowVisible", !root.showGlobalRow) }
+
+    function toggleFocusName(): void { root.setFlag("focus", "showName", !root.showFocusFlag("showName")) }
+    function toggleFocusPid(): void { root.setFlag("focus", "showPid", !root.showFocusFlag("showPid")) }
+    function toggleFocusCpu(): void { root.setFlag("focus", "showCpu", !root.showFocusFlag("showCpu")) }
+    function toggleFocusGpu(): void { root.setFlag("focus", "showGpu", !root.showFocusFlag("showGpu")) }
+    function toggleFocusNet(): void { root.setFlag("focus", "showNet", !root.showFocusFlag("showNet")) }
+    function toggleFocusFps(): void { root.setFlag("focus", "showFps", !root.showFocusFlag("showFps")) }
+
+    function toggleGlobalCpu(): void { root.setFlag("global", "showCpu", !root.showCpu) }
+    function toggleGlobalGpu(): void { root.setFlag("global", "showGpu", !root.showGpu) }
+    function toggleGlobalDisk(): void { root.setFlag("global", "showDisk", !root.showDisk) }
+    function toggleGlobalMem(): void { root.setFlag("global", "showMem", !root.showMem) }
+    function toggleGlobalNet(): void { root.setFlag("global", "showNet", !root.showNet) }
+    function toggleGlobalRes(): void { root.setFlag("global", "showRes", !root.showRes) }
   }
 
   FileView {
@@ -480,18 +616,31 @@ BarWidget {
     }
   }
 
+  MouseArea {
+    anchors.fill: parent
+    hoverEnabled: true
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    cursorShape: Qt.PointingHandCursor
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.RightButton) root.openSettings()
+      else root.openInfo("")
+    }
+    onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
+    onExited: if (root.bar) root.bar.hideTooltip(root)
+  }
+
   Row {
     id: metrics
     anchors.centerIn: parent
     visible: !root.merged && root.rowVisible
     spacing: root.gapPx
 
-    BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
   }
 
   Item {
@@ -508,12 +657,12 @@ BarWidget {
       height: root.mergedRowHeight
       spacing: root.rowGap("global")
 
-      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
     }
 
     Row {
@@ -523,27 +672,15 @@ BarWidget {
       height: root.mergedRowHeight
       spacing: root.rowGap("focus")
 
-      BarMetric { text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(135 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(60 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(180 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(75 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusName"; text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(135 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusPid"; text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(60 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusCpu"; text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusGpu"; text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusNet"; text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(180 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusFps"; text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(75 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
     }
   }
 
-  MouseArea {
-    anchors.fill: parent
-    hoverEnabled: true
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
-    cursorShape: Qt.PointingHandCursor
-    onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) root.openSettings()
-      else root.openInfo()
-    }
-    onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
-    onExited: if (root.bar) root.bar.hideTooltip(root)
-  }
 
   PopupCard {
     id: infoCard
@@ -597,6 +734,53 @@ BarWidget {
         value: disp ? String(disp.width) + "×" + String(disp.height) + " @ " + root.fmt(disp.refresh_hz, 0) + " Hz" : "—"
       }
 
+      Rectangle {
+        visible: root.infoKey !== ""
+        width: parent.width
+        implicitHeight: detailColumn.implicitHeight + Style.space(16)
+        radius: Style.space(4)
+        color: Qt.rgba(0.11, 0.12, 0.15, 0.96)
+        border.color: Commons.Color.accent
+        border.width: 1
+
+        Column {
+          id: detailColumn
+          width: parent.width - Style.space(16)
+          anchors.centerIn: parent
+          spacing: Style.space(4)
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: root.detailTitle()
+            color: Commons.Color.accent
+            font.family: root.uiFont
+            font.pixelSize: Style.font.body
+            font.bold: true
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: root.detailText()
+            wrapMode: Text.WordWrap
+            color: root.uiFg
+            font.family: root.uiFont
+            font.pixelSize: Style.font.bodySmall
+          }
+        }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        width: parent.width
+        text: strings.t("shortcutHint")
+        wrapMode: Text.WordWrap
+        color: Qt.darker(root.uiFg, 1.7)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.caption
+      }
+
       Text {
         textFormat: Text.PlainText
         width: parent.width
@@ -616,7 +800,7 @@ BarWidget {
     open: root.settingsOpen
     margin: Style.space(12)
     contentWidth: settingsCard.fittedContentWidth(Style.space(440))
-    contentHeight: settingsCard.fittedContentHeight(settingsColumn.implicitHeight)
+    contentHeight: settingsCard.fittedContentHeight(settingsColumn.implicitHeight + Style.space(12))
 
     Column {
       id: settingsColumn
@@ -867,6 +1051,16 @@ BarWidget {
           onClicked: root.moveDock("seedcm.system-fps-show", "right")
         }
       }
+
+      Text {
+        textFormat: Text.PlainText
+        width: parent.width
+        text: strings.t("shortcutHint")
+        wrapMode: Text.WordWrap
+        color: Qt.darker(root.uiFg, 1.7)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.caption
+      }
     }
   }
 
@@ -992,6 +1186,8 @@ BarWidget {
 
   component BarMetric: Rectangle {
     id: metric
+    signal clicked(string key)
+    property string metricKey: ""
     property string text: ""
     property bool warning: false
     property bool bold: false
@@ -1016,6 +1212,16 @@ BarWidget {
       font.pixelSize: metric.fontSize
       font.bold: metric.bold
       verticalAlignment: Text.AlignVCenter
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      cursorShape: Qt.PointingHandCursor
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) root.openSettings()
+        else root.openInfo(metric.metricKey || "")
+      }
     }
   }
 }

@@ -123,6 +123,15 @@ if [ "$WITH_PLUGIN" = 1 ]; then
         say "omarchy-shell is not running; widgets are installed but not placed"
       fi
     fi
+    BINDINGS="$CONFIG_HOME/hypr/bindings.lua"
+    if [ -f "$BINDINGS" ] && ! grep -q 'system-fps-show shortcuts' "$BINDINGS"; then
+      {
+        echo ""
+        cat "$ROOT/hypr/fps-shortcuts.lua"
+      } >> "$BINDINGS"
+      say "keyboard shortcuts added to $BINDINGS"
+      command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    fi
   fi
 fi
 

@@ -17,7 +17,7 @@ Two independent widgets for the Omarchy bar: **a global row in the top-right, a 
 - **Global row**: CPU, package temperature, GPU, VRAM, temperature, clocks, power, disk throughput/busy/disk temperatures, memory, network and resolution.
 - **System overview popup**: left-click either row to open the system overview in the top-right (CPU / GPU / disk / memory / network / resolution).
 - **Configurable display**: right-click either row to choose which items each row shows, plus gap, font size, UI refresh interval and left/right dock.
-- **Network**: system-wide receive / transmit rate. Per-process network is not available without root/eBPF; see below.
+- **Network**: system-wide rate in the global row; the focus row sums TCP socket counters from `ss -tinp` for the focused process tree and never falls back to system-wide numbers.
 - **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
 - **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input, and it always keeps FPS even if FPS is hidden in the bar settings.
 - **Yellow warnings**: any metric above its threshold gets a yellow background.
@@ -45,7 +45,8 @@ The installer:
 2. installs the daemon into `~/.local/lib/system-fps-show`;
 3. installs `fps-show` and `fps-launch`;
 4. installs and starts `system-fps-show.service` (systemd user service);
-5. installs two plugins: `seedcm.system-fps-show` after the workspaces on the left, and `seedcm.system-fps-show-global` at the start of the right section.
+5. installs two plugins: `seedcm.system-fps-show` after the workspaces on the left, and `seedcm.system-fps-show-global` at the start of the right section;
+6. idempotently appends the `Super+Alt+…` shortcuts to `~/.config/hypr/bindings.lua`.
 
 Options:
 
@@ -84,7 +85,7 @@ Two independent widgets:
 
 - **Global row**: system CPU + package temperature, GPU + temperature, disk I/O + busy + disk temperature, memory used/total, network, resolution/refresh rate.
 - **Focus row**: focused-process name, PID, CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
-- The focus row's network is also system-wide (see “Network scope”).
+- The focus row's network is per-process TCP only (see “Network scope”).
 - **Left-click either row**: open the system overview under the top-right row.
 - **Right-click either row**: open the display settings.
 - All columns have fixed widths (scaled with font size), so values never shift or overflow.
@@ -132,6 +133,30 @@ omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspace
 omarchy bar move seedcm.system-fps-show-global --section right --index 0
 ```
 
+### Click for details
+
+Left-click a specific metric in either row (CPU, GPU, disk, memory, network, resolution, name, PID or FPS) to open the overview with a highlighted detail card underneath; clicking the row background opens the overview only.
+
+![Metric detail](docs/detail.png)
+
+### Keyboard shortcuts
+
+The shortcuts are written idempotently to `~/.config/hypr/bindings.lua` by the installer:
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+Alt+F` | Open display settings |
+| `Super+Alt+O` | Open system overview |
+| `Super+Alt+M` | Toggle merged rows |
+| `Super+Alt+T` | Swap top/bottom order |
+| `Super+Alt+J / K` | Toggle focus row / global row |
+| `Super+Alt+1…6` | Global CPU/GPU/disk/memory/network/resolution detail |
+| `Super+Alt+Shift+1…6` | Focus name/PID/CPU/GPU/network/FPS detail |
+| `Super+Alt+Ctrl+1…6` | Toggle focus row items |
+| `Super+Alt+Ctrl+Shift+1…6` | Toggle global row items |
+
+The same hint appears at the bottom of the overview and settings popups.
+
 ### Warning thresholds
 
 Each metric has its own threshold. When exceeded, its block turns yellow with dark text. Set a value to `0` to disable that warning.
@@ -146,7 +171,7 @@ Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-s
 | `warnMem` | 90 | global | system memory used % |
 | `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |
 | `warnDisk` | 90 | global | system disk busy % |
-| `warnNetMBps` | 0 | both | network total, MiB/s; 0 = off |
+| `warnNetMBps` | 0 | both | system network MiB/s; focus row uses focus TCP MiB/s; 0 = off |
 | `warnFps` | 0 | focus | focused FPS below this value; 0 = off |
 
 ```bash
@@ -176,9 +201,11 @@ A fullscreen window normally covers the bar. The focus plugin then shows only th
 
 ### Network scope
 
-The global row uses `/proc/net/dev` and sums physical interfaces (skipping `lo` and container bridges such as `veth`, `docker` and `br-`).
+The global row uses `/proc/net/dev`.
 
-The focus row also shows the system-wide rate. Linux has no generic per-process byte counter without root/eBPF: `/proc/<pid>/net/dev` is per network namespace, not per process. Doing it properly needs eBPF or nethogs, usually with root. This project displays the system rate honestly rather than presenting it as process traffic.
+The focus row does not use the system-wide number. It reads TCP socket `bytes_sent` / `bytes_received` from `ss -tinp`, sums only sockets owned by the focused process tree, and derives a rate from the delta. If there is no focused TCP socket, `ss` is unavailable, or access is denied, it shows `--` instead of falling back to the global rate.
+
+Limitation: UDP / QUIC has no per-process byte counter here; TCP is covered. A socket shared by several processes is counted once under the first PID.
 
 ### Game FPS: Steam launch options
 
@@ -266,7 +293,7 @@ Restart the service after changing it.
 | GPU (NVIDIA) | `nvidia-smi` (utilisation, VRAM, temperature, clocks, power) and `nvidia-smi pmon` (per process) |
 | Memory | `/proc/meminfo`, `/proc/<pid>/status` |
 | Disk | `/proc/diskstats`, `/proc/<pid>/io`, `statvfs`, `nvme` / `drivetemp` hwmon |
-| Network | `/proc/net/dev` (system-wide) |
+| Network | `ss -tinp` TCP counters per focused PID; `/proc/net/dev` for the global row |
 | Fullscreen overlay | The focus plugin's separate `WlrLayer.Overlay` PanelWindow (focus row only) |
 
 State file: `$XDG_RUNTIME_DIR/system-fps-show/state.json`. Field reference: [docs/architecture.md](docs/architecture.md).

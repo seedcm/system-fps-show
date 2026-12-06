@@ -44,7 +44,8 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 2. 把守护进程装到 `~/.local/lib/system-fps-show`；
 3. 安装 `fps-show`、`fps-launch` 命令；
 4. 安装并启动 `system-fps-show.service`（systemd 用户服务，登录自启）；
-5. 安装两个插件：`seedcm.system-fps-show` 放在左下（workspaces 之后），`seedcm.system-fps-show-global` 放在右上（右侧 section 开头）。
+5. 安装两个插件：`seedcm.system-fps-show` 放在左下（workspaces 之后），`seedcm.system-fps-show-global` 放在右上（右侧 section 开头）；
+6. 幂等追加 `Super+Alt+…` 快捷键到 `~/.config/hypr/bindings.lua`。
 
 可选参数：
 
@@ -83,7 +84,7 @@ fps-show status
 
 - **整机行**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络、分辨率/刷新率。
 - **焦点行**：焦点名称、PID、CPU 占用 + CPU 温度、GPU 占用 + GPU 温度、网络、实时 FPS。
-- 网络在焦点行也是整机口径（原因见“网络口径”）。
+- 焦点行网络只统计焦点进程树的 TCP socket，不使用整机网络数字。
 - **左键任意一行**：打开右上角的整机概览弹窗。
 - **右键任意一行**：打开显示设置菜单。
 - 所有列固定宽度（随字号缩放），数值变化不会左右跳动。
@@ -131,6 +132,30 @@ omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspace
 omarchy bar move seedcm.system-fps-show-global --section right --index 0
 ```
 
+### 点击查看详情
+
+左键点击焦点行或整机行里的某一个具体指标（CPU、GPU、硬盘、内存、网络、分辨率、名称、PID、FPS），除了打开系统概览，还会在概览下方用高亮卡片显示该指标的详细内容；点击行内空白仍只打开概览。
+
+![指标详情](docs/detail.png)
+
+### 键盘快捷键
+
+不使用鼠标也能操作。快捷键写入 `~/.config/hypr/bindings.lua`，安装脚本会幂等添加：
+
+| 快捷键 | 功能 |
+| --- | --- |
+| `Super+Alt+F` | 打开显示设置 |
+| `Super+Alt+O` | 打开系统概览 |
+| `Super+Alt+M` | 开关合并双行 |
+| `Super+Alt+T` | 切换上下顺序 |
+| `Super+Alt+J / K` | 开关焦点行 / 整机行 |
+| `Super+Alt+1…6` | 整机 CPU/GPU/硬盘/内存/网络/分辨率详情 |
+| `Super+Alt+Shift+1…6` | 焦点 名称/PID/CPU/GPU/网络/FPS 详情 |
+| `Super+Alt+Ctrl+1…6` | 开关焦点行各显示项 |
+| `Super+Alt+Ctrl+Shift+1…6` | 开关整机行各显示项 |
+
+概览和设置弹窗底部也会显示这组按键提示。
+
 ### 告警阈值
 
 每个数值块可以单独设置阈值；超过阈值时该块背景变黄、文字变深色。任意一项设为 `0` 即关闭。
@@ -145,7 +170,7 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 | `warnMem` | 90 | global | 整机内存已用% |
 | `warnTemp` | 80 | 两者 | CPU / GPU / 硬盘温度 °C |
 | `warnDisk` | 90 | global | 整机磁盘忙碌 % |
-| `warnNetMBps` | 0 | 两者 | 网络合计 MiB/s；0 关闭 |
+| `warnNetMBps` | 0 | 两者 | 整机网络 MiB/s；焦点行用焦点 TCP MiB/s；0 关闭 |
 | `warnFps` | 0 | focus | 焦点 FPS 低于此值；0 关闭 |
 
 ```bash
@@ -175,9 +200,11 @@ omarchy bar set seedcm.system-fps-show warnFps 30
 
 ### 网络口径
 
-整机行使用 `/proc/net/dev` 统计所有物理网卡的收发速率（跳过 `lo` 和 `veth` / `docker` / `br-` 等容器虚拟接口）。
+整机行使用 `/proc/net/dev` 统计物理网卡总量。
 
-焦点行显示的网络也是**整机口径**。Linux 没有免 root 的通用逐进程网络字节计数，`/proc/<pid>/net/dev` 是网络命名空间级而不是进程级；要做到真正的逐进程网络需要 eBPF / nethogs（通常要 root）。所以这里明确显示整机速率，不声称它是焦点进程的流量。
+焦点行不再使用整机网络数字。它用 `ss -tinp` 读取 TCP socket 的 `bytes_sent` / `bytes_received`，只汇总焦点进程树（窗口进程及其子进程）的 socket，再按时间差计算速率。没有焦点 TCP socket、`ss` 不可用或没有权限时显示 `--`，不会回退到整机速率。
+
+限制：UDP / QUIC 没有可用的逐进程字节计数，当前只覆盖 TCP；共享同一 socket 的多进程也只会在首个 PID 上计入一次。
 
 ### 游戏 FPS：Steam 启动项
 
@@ -265,7 +292,7 @@ journalctl --user -u system-fps-show -f
 | GPU（NVIDIA） | `nvidia-smi`（利用率、显存、温度、频率、功耗）+ `nvidia-smi pmon`（每进程） |
 | 内存 | `/proc/meminfo`、`/proc/<pid>/status` |
 | 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs`；`nvme` / `drivetemp` hwmon |
-| 网络 | `/proc/net/dev`（整机口径） |
+| 网络 | 整机 `/proc/net/dev`；焦点进程 TCP 由 `ss -tinp` 按 PID 汇总 |
 | 全屏叠加 | 焦点插件的独立 `WlrLayer.Overlay` PanelWindow（只含焦点行） |
 
 状态文件：`$XDG_RUNTIME_DIR/system-fps-show/state.json`。字段说明见 [docs/architecture.md](docs/architecture.md)。

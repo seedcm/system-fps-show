@@ -129,6 +129,14 @@ def build_mock_state() -> dict:
             "interfaces": [
                 {"name": "wlan0", "rx_bps": 1_600_000, "tx_bps": 240_000},
             ],
+            "process": {
+                "rx_bps": 1_200_000,
+                "tx_bps": 180_000,
+                "scope": "process",
+                "source": "ss",
+                "available": True,
+                "sockets": 3,
+            },
         },
         "display": {
             "name": "eDP-2",

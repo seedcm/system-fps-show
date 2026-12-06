@@ -34,5 +34,7 @@
   "focusTop": "Focus row on top",
   "showFocusRow": "Show focus row",
   "showGlobalRow": "Show global row",
-  "mergedView": "Merged appearance (shared by both rows)"
+  "mergedView": "Merged appearance (shared by both rows)",
+  "details": "Details",
+  "shortcutHint": "Shortcuts: Super+Alt+F settings · O overview · M merge · T order · J/K rows · 1-6 global details · Shift+1-6 focus details · Ctrl+1-6 focus items · Ctrl+Shift+1-6 global items"
 }

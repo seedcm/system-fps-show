@@ -45,6 +45,7 @@
 | --- | --- |
 | `hyprland.py` | AF_UNIX 命令 socket、窗口/显示器缓存 |
 | `procfs.py` | `/proc` 解析、进程树、CPU/磁盘/内存/网络增量计量 |
+| `procnet.py` | `ss -tinp` TCP socket 字节按焦点 PID 汇总与速率 |
 | `gpu.py` | DRM fdinfo 每进程 GPU 时间、NVIDIA pmon 线程、适配器发现 |
 | `thermal.py` | hwmon 温度、cpufreq / GPU 频率、NVMe / SATA 硬盘温度 |
 | `fps.py` | 探针共享内存读取、MangoHud 日志回退、FPS 平滑与历史 |
@@ -61,7 +62,7 @@
 - 各列使用固定宽度（随字号按比例缩放），默认字号为 `Style.font.body`，与菜单栏一致；数值变化不会引起布局抖动，两个插件互不挤压。
 - 显示设置按行独立写在各自 shell.json 条目：`showCpu` / `showGpu` / `showDisk` / `showMem` / `showNet` / `showRes`（整机）或 `showCpu` / `showGpu` / `showNet` / `showFps`（焦点），以及每行独立的 `gap`、`fontSize`、`refreshMs`。设置菜单通过 `omarchy bar set` 写入；停靠通过 `omarchy bar move` 调整。
 - 左键任意一行由整机插件打开系统概览；右键打开共享设置菜单。焦点插件的左/右键通过 `omarchy-shell seedcm.system-fps-show-global openInfo/openSettings` 转发。
-- 网络只有整机口径；焦点行显示的也是整机网络，因为内核没有通用的逐进程网络字节计数。
+- 整机网络来自 `/proc/net/dev`；焦点行网络来自 `ss -tinp` 的 TCP socket `bytes_sent/bytes_received`，只汇总焦点进程树，不使用整机数字。UDP/QUIC 暂不覆盖，无 TCP socket 时显示 `--`。
 - 阈值从各自 shell.json 的插件条目读取（整机：`warnCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnNetMBps`；焦点：`warnProcessCpu`、`warnGpu`、`warnTemp`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
 - 全屏时 bar 窗口被盖住，焦点插件额外创建一个 Overlay 的 PanelWindow，只显示焦点行；FPS 始终包含，即使栏上隐藏了 FPS；不占栏位、不抢输入。
 
@@ -141,7 +142,7 @@
 - `cpu.temperature_c`、`gpu.temperature_c`、`disk.temperature_c` 是设备级传感器读数；进程没有独立温度。`gpu.adapters[]` 保留每块显卡各自的温度/频率，便于区分 iGPU 与 dGPU。
 - `cpu.frequency_mhz` 是各策略当前频率的平均值，`frequency_max_mhz` 是当前最高核，`frequency_cap_mhz` 是硬件上限。
 - `disk.busy_percent` 是各整盘 `io_ticks` 增量除以时间后的最大值。
-- `network` 是整机统计（`scope: "system"`），单位字节/秒；Linux 没有通用的每进程网络字节计数接口。
+- `network` 是整机统计（`scope: "system"`）；`network.process` 是焦点进程树的 TCP 统计（`scope: "process"`，`source: "ss"`），带 `sockets` 数量，单位字节/秒。
 
 前端只依赖 `schema`、`generated_at` 和上述字段；缺字段时全部按“无数据”处理，不假设后端版本。
 
@@ -153,6 +154,11 @@
 - NVIDIA `pmon` 是慢查询，放在单独线程里，每 3 秒一次；主循环不等它。
 - 焦点进程树的 fd 扫描只覆盖当前窗口子树；只有全局 GPU 估算需要周期性全进程发现。
 - 探针每个呈现帧只做一次 `clock_gettime` 和几次共享内存写，正常游戏里开销可以忽略。
+
+## 快捷键
+
+- 打开设置 `Super+Alt+F`，概览 `Super+Alt+O`；合并/顺序/整行/单项开关由 ShellIpc 动作 + Hyprland bindings.lua 执行。
+- 指标详情：整机 `Super+Alt+1..6`，焦点 `Super+Alt+Shift+1..6`；具体绑定由 `hypr/fps-shortcuts.lua` 安装。
 
 ## 安全
 

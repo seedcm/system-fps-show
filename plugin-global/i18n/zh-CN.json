@@ -34,5 +34,7 @@
   "focusTop": "焦点行在上",
   "showFocusRow": "显示焦点行",
   "showGlobalRow": "显示整机行",
-  "mergedView": "合并外观（两行共用）"
+  "mergedView": "合并外观（两行共用）",
+  "details": "详情",
+  "shortcutHint": "快捷键：Super+Alt+F 设置 · O 概览 · M 合并 · T 顺序 · J/K 整行 · 1-6 整机详情 · Shift+1-6 焦点详情 · Ctrl+1-6 焦点项 · Ctrl+Shift+1-6 整机项"
 }

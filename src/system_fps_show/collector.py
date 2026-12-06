@@ -11,6 +11,7 @@ from .config import Config
 from .fps import FpsReader
 from .gpu import GpuReader
 from .hyprland import Hyprland, HyprlandUnavailable
+from .procnet import ProcessNetworkMeter
 from .util import monotonic_ns, wall_time
 
 
@@ -81,6 +82,7 @@ class Collector:
         self.system_cpu = procfs.SystemCpuMeter()
         self.disk_io = procfs.DiskIoMeter()
         self.network = procfs.NetworkMeter()
+        self.process_network = ProcessNetworkMeter()
         self.process_io = procfs.ProcessIoMeter()
         self._process_rates = (0.0, 0.0)
         self._last_tick_ns: int | None = None
@@ -170,6 +172,7 @@ class Collector:
 
         system_read, system_write, disk_busy = self.disk_io.sample(now_ns)
         network = self.network.sample(now_ns)
+        network["process"] = self.process_network.sample(pids, now_ns)
 
         display = _display_payload(monitor)
         display_name = display["name"] if display else ""

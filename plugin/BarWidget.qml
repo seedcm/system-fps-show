@@ -30,6 +30,7 @@ BarWidget {
   readonly property var mem: hasSnapshot ? (snapshot.memory || ({})) : ({})
   readonly property var disk: hasSnapshot ? (snapshot.disk || ({})) : ({})
   readonly property var net: hasSnapshot ? (snapshot.network || ({})) : ({})
+  readonly property var netProcess: hasSnapshot ? (net.process || ({})) : ({})
   readonly property var disp: hasSnapshot ? (snapshot.display || null) : null
 
   readonly property bool fresh: hasSnapshot
@@ -96,7 +97,8 @@ BarWidget {
     || (warnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= warnTemp)
   readonly property bool warnFocusMem: warnMem > 0 && isNum(mem.process_percent) && Number(mem.process_percent) >= warnMem
   readonly property bool warnFocusDisk: warnDiskMBps > 0 && focusDiskMBps >= warnDiskMBps
-  readonly property bool warnFocusNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
+  readonly property real focusNetMBps: (Number(netProcess.rx_bps || 0) + Number(netProcess.tx_bps || 0)) / 1048576
+  readonly property bool warnFocusNet: warnNetMBps > 0 && focusNetMBps >= warnNetMBps
   readonly property bool warnFocusFps: warnFps > 0 && hasFps && fpsValue < warnFps
   readonly property bool hasThermal: isNum(cpu.temperature_c) || isNum(gpu.temperature_c) || isNum(disk.temperature_c)
   readonly property real cpuDisplayValue: cpuValue >= 0 ? cpuValue
@@ -276,7 +278,9 @@ BarWidget {
   }
 
   function focusNetText() {
-    return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
+    if (netProcess.available !== true || Number(netProcess.sockets || 0) <= 0)
+      return "󰛳 --"
+    return "󰛳 ↓" + rateShort(netProcess.rx_bps) + " ↑" + rateShort(netProcess.tx_bps)
   }
 
   function focusFpsText() {
@@ -297,7 +301,8 @@ BarWidget {
     if (globalGpuPercent >= 0) parts.push("GPU " + fmt(globalGpuPercent, 0) + "%")
     if (globalGpuTemp >= 0) parts.push("GPU " + fmt(globalGpuTemp, 0) + "°C")
     if (isNum(mem.system_percent)) parts.push("内存 " + fmt(mem.system_percent, 0) + "%")
-    if (isNum(net.rx_bps)) parts.push("网络 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps))
+    if (netProcess.available === true && Number(netProcess.sockets || 0) > 0)
+      parts.push("TCP ↓" + rateShort(netProcess.rx_bps) + " ↑" + rateShort(netProcess.tx_bps))
     if (disp) parts.push(String(disp.width) + "×" + String(disp.height))
     return sanitize(parts.join("  ·  "))
   }
@@ -451,20 +456,15 @@ BarWidget {
   }
 
   function networkValue() {
-    if (!fresh) return "—"
-    return "↓ " + rate(net.rx_bps) + "  ·  ↑ " + rate(net.tx_bps)
+    if (!fresh || netProcess.available !== true || Number(netProcess.sockets || 0) <= 0) return "—"
+    return "↓ " + rate(netProcess.rx_bps) + "  ·  ↑ " + rate(netProcess.tx_bps)
   }
 
   function networkDetail() {
     if (!fresh) return ""
-    var parts = [strings.t("system")]
-    if (net.interfaces && net.interfaces.length) {
-      for (var i = 0; i < Math.min(2, net.interfaces.length); i++) {
-        var item = net.interfaces[i]
-        parts.push(String(item.name) + " ↓" + rateShort(item.rx_bps) + " ↑" + rateShort(item.tx_bps))
-      }
-    }
-    return parts.join(" · ")
+    if (netProcess.available !== true) return "ss unavailable"
+    if (Number(netProcess.sockets || 0) <= 0) return "no focused TCP sockets"
+    return "TCP sockets " + String(netProcess.sockets) + " · source ss"
   }
 
   function displayDetail() {
@@ -515,6 +515,21 @@ BarWidget {
     popupOpen = false
   }
 
+  function openFocusDetail(key) {
+    if (!root.bar) return
+    var commands = {
+      focusName: "openFocusName",
+      focusPid: "openFocusPid",
+      focusCpu: "openFocusCpu",
+      focusGpu: "openFocusGpu",
+      focusNet: "openFocusNet",
+      focusFps: "openFocusFps"
+    }
+    var command = commands[key]
+    if (command)
+      root.bar.run("omarchy-shell seedcm.system-fps-show-global " + command)
+  }
+
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   // Reachable from a keybinding:
@@ -557,23 +572,6 @@ BarWidget {
 
 
 
-  Item {
-    id: barContent
-    anchors.centerIn: parent
-    visible: root.barShown
-    width: barMetrics.width
-    height: barMetrics.height
-    opacity: mouseArea.pressed ? 0.55 : 1
-
-    Behavior on opacity {
-      NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
-    }
-
-    MetricsStack {
-      id: barMetrics
-    }
-  }
-
   MouseArea {
     id: mouseArea
     anchors.fill: parent
@@ -591,6 +589,24 @@ BarWidget {
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
   }
+
+  Item {
+    id: barContent
+    anchors.centerIn: parent
+    visible: root.barShown
+    width: barMetrics.width
+    height: barMetrics.height
+    opacity: mouseArea.pressed ? 0.55 : 1
+
+    Behavior on opacity {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
+    }
+
+    MetricsStack {
+      id: barMetrics
+    }
+  }
+
 
   PanelWindow {
     id: fullscreenOverlay
@@ -910,41 +926,41 @@ BarWidget {
       spacing: root.gapPx
 
       BarMetric {
-        text: root.focusProcNameText()
+        metricKey: "focusName"; text: root.focusProcNameText()
         bold: true
         visible: root.showName
         fixedWidth: root.showName ? Math.round(135 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
-        text: root.focusPidText()
+        metricKey: "focusPid"; text: root.focusPidText()
         visible: root.showPid
         fixedWidth: root.showPid ? Math.round(60 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
-        text: root.focusCpuText()
+        metricKey: "focusCpu"; text: root.focusCpuText()
         warning: root.warnFocusCpu
         visible: root.showCpu
         fixedWidth: root.showCpu ? Math.round(120 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
-        text: root.focusGpuText()
+        metricKey: "focusGpu"; text: root.focusGpuText()
         warning: root.warnFocusGpu
         visible: root.showGpu
         fixedWidth: root.showGpu ? Math.round(120 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
-        text: root.focusNetText()
+        metricKey: "focusNet"; text: root.focusNetText()
         warning: root.warnFocusNet
         visible: root.showNet
         fixedWidth: root.showNet ? Math.round(180 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
-        text: root.focusFpsText()
+        metricKey: "focusFps"; text: root.focusFpsText()
         warning: root.warnFocusFps
         foreground: Commons.Color.accent
         bold: true
@@ -957,6 +973,7 @@ BarWidget {
 
   component BarMetric: Rectangle {
     id: metric
+    property string metricKey: ""
     property string text: ""
     property bool warning: false
     property bool bold: false
@@ -980,6 +997,20 @@ BarWidget {
       font.pixelSize: metric.fontSize
       font.bold: metric.bold
       verticalAlignment: Text.AlignVCenter
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      cursorShape: Qt.PointingHandCursor
+      onClicked: function(mouse) {
+        if (mouse.button === Qt.RightButton) {
+          if (root.bar)
+            root.bar.run("omarchy-shell seedcm.system-fps-show-global openSettings")
+        } else {
+          root.openFocusDetail(metric.metricKey)
+        }
+      }
     }
   }
 
