@@ -483,7 +483,7 @@ BarWidget {
     Item {
       id: barColumn
       width: Math.max(row1.implicitWidth, row2.visible ? row2.implicitWidth : 0)
-      height: Style.space(24)
+      height: root.line2Visible ? Style.space(24) : Style.space(13)
 
       Row {
         id: row1
