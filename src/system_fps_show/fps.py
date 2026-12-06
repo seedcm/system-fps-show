@@ -234,7 +234,7 @@ class MangoHudFps:
             return None
         names = {procfs.process_name(pid).lower() for pid in pids}
         names = {name for name in names if len(name) >= 2}
-        best: tuple[float, float, str, int] | None = None
+        matches: list[tuple[bool, float, str, tuple[float, float]]] = []
         for directory in self._log_dirs():
             for path in glob(os.path.join(directory, "*.log")):
                 try:
@@ -244,25 +244,22 @@ class MangoHudFps:
                 if now - mtime > 10:
                     continue
                 base = os.path.basename(path).lower()
-                score = 0
-                for name in names:
-                    if base.startswith(name) or name in base:
-                        score = 2
-                        break
-                if score == 0:
-                    score = 1
+                named = any(base.startswith(name) or name in base for name in names)
                 row = self._read_last_row(path)
-                if row is None:
-                    continue
-                candidate = (float(score), mtime, path, 0)
-                if best is None or candidate[:2] > best[:2]:
-                    best = (float(score), mtime, path, 0)
-        if best is None:
+                if row is not None:
+                    matches.append((named, mtime, path, row))
+        if not matches:
             return None
-        row = self._read_last_row(best[2])
-        if row is None:
+        named_matches = [item for item in matches if item[0]]
+        if named_matches:
+            chosen = max(named_matches, key=lambda item: item[1])
+        elif len(matches) == 1:
+            # No process name in the file name (or no focused pids): only trust
+            # the log when there is exactly one fresh candidate.
+            chosen = matches[0]
+        else:
             return None
-        fps, frametime = row
+        _, mtime, _, (fps, frametime) = chosen
         return FpsReading(
             value=round(fps, 1),
             frametime_ms=round(frametime, 2),
@@ -270,7 +267,7 @@ class MangoHudFps:
             api=None,
             pid=None,
             frames=0,
-            age_ms=max(0, int((now - os.path.getmtime(best[2])) * 1000)),
+            age_ms=max(0, int((now - mtime) * 1000)),
             idle=False,
         )
 

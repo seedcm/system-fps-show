@@ -1,4 +1,4 @@
-/* A Vulkan implicit layer that counts vkQueuePresentKHR calls.
+/* A Vulkan layer that counts vkQueuePresentKHR calls.
  *
  * Loaded through VK_LAYER_PATH + VK_INSTANCE_LAYERS (see fps-launch), so it
  * only lives in processes that asked for it. Present is counted at the top of

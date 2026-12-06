@@ -1,4 +1,4 @@
-# Build the OpenGL preload probe and the Vulkan implicit layer.
+# Build the OpenGL preload probe and the Vulkan layer.
 CC ?= cc
 CFLAGS ?= -O2 -g -Wall -Wextra -Wno-cast-function-type -fPIC -fvisibility=hidden
 BUILD ?= build

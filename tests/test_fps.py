@@ -113,6 +113,26 @@ class MangoHudTest(unittest.TestCase):
                 else:
                     os.environ["XDG_DATA_HOME"] = previous
 
+    def test_ambiguous_logs_without_a_name_are_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            logs = Path(directory) / "MangoHud"
+            logs.mkdir()
+            for index in range(2):
+                (logs / f"other{index}_2026-01-01.log").write_text(
+                    "fps,frametime\n60.0,16.67\n",
+                    encoding="utf-8",
+                )
+            previous = os.environ.get("XDG_DATA_HOME")
+            os.environ["XDG_DATA_HOME"] = directory
+            try:
+                reader = fps.MangoHudFps(enabled=True)
+                self.assertIsNone(reader.read([], time.time()))
+            finally:
+                if previous is None:
+                    os.environ.pop("XDG_DATA_HOME", None)
+                else:
+                    os.environ["XDG_DATA_HOME"] = previous
+
 
 if __name__ == "__main__":
     unittest.main()

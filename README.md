@@ -100,7 +100,7 @@ fps-launch %command%
 `fps-launch` 会：
 
 - 给进程设置 `LD_PRELOAD`，挂上 EGL / GLX 探针；
-- 设置 `VK_LAYER_PATH` 和 `VK_INSTANCE_LAYERS`，挂上 Vulkan 隐式层（Steam / Proton 的容器里同样生效，因为路径在 `$HOME` 下）；
+- 设置 `VK_LAYER_PATH` 和 `VK_INSTANCE_LAYERS`，挂上 Vulkan 层（Steam / Proton 的容器里同样生效，因为路径在 `$HOME` 下）；
 - 自动识别 32 位游戏（看 `.exe` 的 PE 头或 ELF 位数），选 32 位探针。识别失败时可以强制：
 
 ```bash
@@ -216,7 +216,7 @@ journalctl --user -u system-fps-show -f
 ```
 bin/fps-show          命令行入口（仓库内和安装后都能跑）
 bin/fps-launch        带探针启动游戏
-probe/                C 探针：OpenGL 预加载库 + Vulkan 隐式层
+probe/                C 探针：OpenGL 预加载库 + Vulkan 层
 plugin/               Omarchy 栏插件（BarWidget.qml + 文案）
 src/system_fps_show/  守护进程、/proc 解析、GPU、FPS 聚合
 tests/                Python 单元测试

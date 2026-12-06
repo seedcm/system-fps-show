@@ -7,7 +7,7 @@ Wayland 合成器只知道“表面提交了”，不知道某个客户端内部
 所以这个项目提供两种探针，都只在**你显式用 `fps-launch` 启动程序**时装载：
 
 - OpenGL：`LD_PRELOAD` 的 `libfpsprobe_gl.so`；
-- Vulkan：`VK_LAYER_PATH` + `VK_INSTANCE_LAYERS` 指定的隐式层 `libfpsprobe_vk.so`。
+- Vulkan：`VK_LAYER_PATH` + `VK_INSTANCE_LAYERS` 指定的 Vulkan 层 `libfpsprobe_vk.so`。
 
 没装载探针时，程序不会伪造 FPS；栏上显示 `--`，弹窗给出启动参数。
 
@@ -24,7 +24,7 @@ Wayland 合成器只知道“表面提交了”，不知道某个客户端内部
 
 ## Vulkan
 
-Vulkan 应用通过 loader 的 dispatch 表调用驱动，简单 `LD_PRELOAD` 拦不到设备级函数，因此使用隐式层：
+Vulkan 应用通过 loader 的 dispatch 表调用驱动，简单 `LD_PRELOAD` 拦不到设备级函数，因此使用 Vulkan 层：
 
 ```
 VK_LAYER_PATH=$PROBE/vk64
