@@ -102,7 +102,7 @@ class ProbeFps:
 
     def _cleanup(self, now_ns: int) -> None:
         """Remove probe files whose process has exited (at most once a minute)."""
-        if now_ns - self._last_cleanup < 60_000_000_000:
+        if self._last_cleanup and now_ns - self._last_cleanup < 60_000_000_000:
             return
         self._last_cleanup = now_ns
         for path in glob(os.path.join(self.shm_dir, "*.bin")):
