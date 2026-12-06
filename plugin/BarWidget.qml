@@ -117,6 +117,8 @@ BarWidget {
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
+  readonly property bool showName: settingBool("showName")
+  readonly property bool showPid: settingBool("showPid")
   readonly property bool showCpu: settingBool("showCpu")
   readonly property bool showGpu: settingBool("showGpu")
   readonly property bool showNet: settingBool("showNet")
@@ -235,9 +237,14 @@ BarWidget {
       + "@" + fmt(disp.refresh_hz, 0)
   }
 
-  function focusNameText() {
+  function focusProcNameText() {
     if (!win) return "󰣆 " + strings.t("noWindow")
-    return "󰣆 " + shortName(proc.name || win.class || "") + " " + String(win.pid || "")
+    return "󰣆 " + shortName(proc.name || win.class || "")
+  }
+
+  function focusPidText() {
+    if (!win) return "󰟷 --"
+    return "󰟷 " + String(win.pid || "--")
   }
 
   function focusCpuText() {
@@ -891,6 +898,19 @@ BarWidget {
       height: root.focusRowHeight
       spacing: root.gapPx
 
+      BarMetric {
+        text: root.focusProcNameText()
+        bold: true
+        visible: root.showName
+        fixedWidth: root.showName ? Math.round(135 * root.fontScale) : 0
+        fontSize: root.metricFont
+      }
+      BarMetric {
+        text: root.focusPidText()
+        visible: root.showPid
+        fixedWidth: root.showPid ? Math.round(60 * root.fontScale) : 0
+        fontSize: root.metricFont
+      }
       BarMetric {
         text: root.focusCpuText()
         warning: root.warnFocusCpu

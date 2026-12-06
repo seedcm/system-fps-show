@@ -498,6 +498,8 @@ BarWidget {
         width: parent.width
         spacing: Style.space(1)
 
+        CheckRow { width: parent.width; label: strings.t("showName"); checked: root.showFocusFlag("showName"); onToggled: root.setFlag("focus", "showName", !root.showFocusFlag("showName")) }
+        CheckRow { width: parent.width; label: strings.t("showPid"); checked: root.showFocusFlag("showPid"); onToggled: root.setFlag("focus", "showPid", !root.showFocusFlag("showPid")) }
         CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showFocusFlag("showCpu"); onToggled: root.setFlag("focus", "showCpu", !root.showFocusFlag("showCpu")) }
         CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showFocusFlag("showGpu"); onToggled: root.setFlag("focus", "showGpu", !root.showFocusFlag("showGpu")) }
         CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showFocusFlag("showNet"); onToggled: root.setFlag("focus", "showNet", !root.showFocusFlag("showNet")) }

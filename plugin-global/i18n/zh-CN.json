@@ -25,5 +25,7 @@
   "right": "右",
   "closeHint": "点击空白处关闭",
   "leftRow": "左行",
-  "rightRow": "右行"
+  "rightRow": "右行",
+  "showName": "名称",
+  "showPid": "PID"
 }

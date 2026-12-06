@@ -25,5 +25,7 @@
   "right": "Right",
   "closeHint": "Click outside to close",
   "leftRow": "Left row",
-  "rightRow": "Right row"
+  "rightRow": "Right row",
+  "showName": "Name",
+  "showPid": "PID"
 }

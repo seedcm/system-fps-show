@@ -2,14 +2,14 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-Two independent widgets for the Omarchy bar: **a global row in the top-right, a focused-window row in the bottom-left**. The global row covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus row keeps only focused-process CPU/temperature, GPU/temperature, network and live FPS. Fullscreen mode shows only the focus row, overlaid in the top-right.
+Two independent widgets for the Omarchy bar: **a global row in the top-right, a focused-window row in the bottom-left**. The global row covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus row can show the focused process name, PID, CPU/temperature, GPU/temperature, network and live FPS, with independent name and PID toggles. Fullscreen mode shows only the focus row, overlaid in the top-right.
 
 ![Bar and system overview](docs/screenshot.png)
 
 ## Features
 
 - **Split placement**: a global row in the top-right, a focus row in the bottom-left; two separate plugins that never squeeze each other.
-- **Minimal focus row**: focused-process CPU usage + CPU temperature, GPU usage + GPU temperature, network and live FPS only.
+- **Focus row**: optional focused-process name and PID, plus CPU usage + temperature, GPU usage + temperature, network and live FPS; name and PID have independent toggles.
 - **Fixed columns, bar-native font**: every metric has a fixed pixel width (scaled with font size), so values never shift or overlap; the default font matches the bar font.
 - **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus row.
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
@@ -78,11 +78,11 @@ Two independent widgets:
 **Bottom-left: focus row** (`seedcm.system-fps-show`)
 
 ```text
-󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
+󰣆 eldenring.exe  󰟷 4242  󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
 ```
 
 - **Global row**: system CPU + package temperature, GPU + temperature, disk I/O + busy + disk temperature, memory used/total, network, resolution/refresh rate.
-- **Focus row**: focused-process CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
+- **Focus row**: focused-process name, PID, CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
 - The focus row's network is also system-wide (see “Network scope”).
 - **Left-click either row**: open the system overview under the top-right row.
 - **Right-click either row**: open the display settings.
@@ -103,7 +103,7 @@ Right-click the global or focus row to open the shared settings menu:
 ![Display settings](docs/settings.png)
 
 - **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
-- **Focus row items**: CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
+- **Focus row items**: name, PID, CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
 - **Two independent rows**: left and right rows each have their own item visibility, gap, font size and UI refresh; the header follows the current dock as “Left row · Focus row” or “Right row · Global row”.
 - **Gap / font / UI refresh**: stored per row; when font size is unset it follows the bar font (`Style.font.body`, currently 14 px); UI refresh only controls how often the plugin reads `state.json`, while the daemon still samples at 500 ms.
 - **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.
