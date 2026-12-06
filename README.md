@@ -153,13 +153,13 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 | `Shift+1…6` | 焦点 名称/PID/CPU/GPU/网络/FPS 详情 |
 | `Ctrl+1…6` | 开关焦点行各显示项 |
 | `Ctrl+Shift+1…6` | 开关整机行各显示项 |
-| `Esc` | 退出 FPS 快捷键模式 |
+| `Super+Alt+C` | 关闭任意已打开的 FPS 信息界面 |
 
-按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动关闭。按 `Esc`，或点击背景/“Esc 退出”按钮也会关闭。
+按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动关闭。按 `Super+Alt+C`，或点击背景/关闭按钮也会关闭。
 
 ![快捷键提示](docs/shortcuts.png)
 
-入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；面板打开时按键只在面板内生效。概览和设置弹窗底部也会显示这组提示。
+入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；面板打开时按键只在面板内生效。概览和设置弹窗底部也会显示这组提示；`Super+Alt+C` 是系统级关闭键，不依赖窗口焦点。
 
 ### 告警阈值
 

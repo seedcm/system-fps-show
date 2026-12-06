@@ -1,4 +1,4 @@
 -- system-fps-show shortcuts
--- One global entry. The shortcut overlay captures the progressive keys
--- itself, so there is no Hyprland submap to get stuck in.
+-- P opens the shortcut panel; C closes any open FPS info view from anywhere.
 o.bind("SUPER + ALT + P", "FPS 快捷键", "omarchy-shell seedcm.system-fps-show-global openShortcutHelp")
+o.bind("SUPER + ALT + C", "关闭 FPS 界面", "omarchy-shell seedcm.system-fps-show-global closeAll")

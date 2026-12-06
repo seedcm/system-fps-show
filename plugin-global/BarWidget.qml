@@ -562,9 +562,19 @@ BarWidget {
     return shifted[event.key] || 0
   }
 
-  function close() {
+
+    onVisibleChanged: {
+      if (visible) Qt.callLater(function() { popupKeyItem.forceActiveFocus() })
+    }
+
+  function closeAll() {
     infoOpen = false
     settingsOpen = false
+    shortcutHelpOpen = false
+  }
+
+  function close() {
+    closeAll()
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -577,6 +587,7 @@ BarWidget {
     function closeShortcutHelp(): void { root.shortcutHelpOpen = false }
     function exitShortcutHelp(): void { root.exitShortcutHelp() }
     function close(): void { root.close() }
+    function closeAll(): void { root.closeAll() }
     function refresh(): void { stateFile.reload() }
 
     function openGlobalCpu(): void { root.openInfo("globalCpu") }
@@ -1117,12 +1128,16 @@ BarWidget {
       anchors.fill: parent
       focus: true
 
-      Keys.onEscapePressed: root.exitShortcutHelp()
       Keys.onPressed: function(event) {
         var mods = event.modifiers
         var digit = root.shortcutDigit(event)
 
         if (mods === Qt.NoModifier) {
+          if (event.key === Qt.Key_C) {
+            event.accepted = true
+            root.exitShortcutHelp()
+            return
+          }
           if (event.key === Qt.Key_S) {
             event.accepted = true
             root.activateShortcut(root.openSettings)

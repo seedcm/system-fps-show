@@ -154,13 +154,13 @@ There is one entry key that opens a full-screen FPS shortcut panel, then a secon
 | `Shift+1…6` | Focus name/PID/CPU/GPU/network/FPS detail |
 | `Ctrl+1…6` | Toggle focus row items |
 | `Ctrl+Shift+1…6` | Toggle global row items |
-| `Esc` | Leave FPS shortcut mode |
+| `Super+Alt+C` | Close any open FPS info view |
 
-After the entry key, the whole screen is dimmed with an accent highlight and a shortcut card. Each command runs once and closes the panel. Press `Esc`, or click the background/the “Esc to exit” button to close it.
+After the entry key, the whole screen is dimmed with an accent highlight and a shortcut card. Each command runs once and closes the panel. Press `Super+Alt+C`, or click the background/the close button to close it.
 
 ![Shortcut overlay](docs/shortcuts.png)
 
-The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Shortcut keys only exist while the panel is open. The same hint appears at the bottom of the overview and settings popups.
+The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Shortcut keys only exist while the panel is open. The same hint appears at the bottom of the overview and settings popups; `Super+Alt+C` is a system-wide close key that does not need window focus.
 
 ### Warning thresholds
 
