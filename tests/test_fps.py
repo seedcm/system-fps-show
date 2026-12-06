@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from system_fps_show import fps
 
@@ -82,7 +83,8 @@ class ProbeReaderTest(unittest.TestCase):
             old = time.time() - 120
             os.utime(path, (old, old))
             reader = fps.ProbeFps(directory)
-            reader.read([], time.monotonic_ns())
+            with mock.patch("system_fps_show.fps.os.kill", side_effect=ProcessLookupError):
+                reader.read([], time.monotonic_ns())
             self.assertFalse(path.exists())
 
 
