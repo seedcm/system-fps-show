@@ -1,0 +1,357 @@
+"""Thin readers over /proc, plus the delta meters used by the daemon.
+
+All percentages are computed from two samples, so the first tick after a
+focus change reports 0 until the next tick has something to compare with.
+"""
+
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from typing import Iterable
+
+CLK_TCK = os.sysconf("SC_CLK_TCK")
+CPU_COUNT = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+
+_WHOLE_DISK_EXCLUDES = ("loop", "ram", "zram", "dm-", "md", "sr", "fd", "nbd")
+
+
+@dataclass(frozen=True, slots=True)
+class ProcStat:
+    state: str
+    utime: int
+    stime: int
+    threads: int
+    starttime: int
+
+    @property
+    def ticks(self) -> int:
+        return self.utime + self.stime
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessInfo:
+    pid: int
+    name: str
+    cmdline: str
+    rss_bytes: int
+    threads: int
+
+
+@dataclass(frozen=True, slots=True)
+class DiskUsage:
+    path: str
+    total_bytes: int
+    free_bytes: int
+    used_bytes: int
+    used_percent: float
+
+
+def read_stat(pid: int) -> ProcStat | None:
+    try:
+        with open(f"/proc/{pid}/stat", "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return None
+    # comm may contain spaces and parentheses; the last ')' ends it.
+    right = data.rfind(b")")
+    if right < 0:
+        return None
+    fields = data[right + 2 :].split()
+    if len(fields) < 20:
+        return None
+    try:
+        return ProcStat(
+            state=fields[0].decode("ascii", "replace"),
+            utime=int(fields[11]),
+            stime=int(fields[12]),
+            threads=int(fields[17]),
+            starttime=int(fields[19]),
+        )
+    except (ValueError, IndexError):
+        return None
+
+
+def children(pid: int) -> list[int]:
+    try:
+        with open(f"/proc/{pid}/task/{pid}/children", "r", encoding="ascii") as handle:
+            text = handle.read()
+    except OSError:
+        return []
+    return [int(item) for item in text.split() if item.isdigit()]
+
+
+def subtree(pid: int, max_pids: int = 512) -> list[int]:
+    """The window pid plus every descendant, breadth first."""
+    if pid <= 0:
+        return []
+    found: list[int] = []
+    queue = [pid]
+    queued = {pid}
+    while queue and len(found) < max_pids:
+        current = queue.pop(0)
+        found.append(current)
+        for child in children(current):
+            if child not in queued:
+                queued.add(child)
+                queue.append(child)
+    return found
+
+
+def process_name(pid: int) -> str:
+    try:
+        with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+
+
+def process_cmdline(pid: int, limit: int = 240) -> str:
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as handle:
+            data = handle.read(4096)
+    except OSError:
+        return ""
+    text = " ".join(part.decode("utf-8", "replace") for part in data.split(b"\0") if part)
+    return text[:limit]
+
+
+def process_info(pid: int) -> ProcessInfo | None:
+    if pid <= 0:
+        return None
+    stat = read_stat(pid)
+    if stat is None:
+        return None
+    rss = 0
+    try:
+        with open(f"/proc/{pid}/status", "r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if line.startswith("VmRSS:"):
+                    rss = int(line.split()[1]) * 1024
+                    break
+    except (OSError, ValueError, IndexError):
+        pass
+    return ProcessInfo(
+        pid=pid,
+        name=process_name(pid),
+        cmdline=process_cmdline(pid),
+        rss_bytes=rss,
+        threads=stat.threads,
+    )
+
+
+def process_io(pid: int) -> tuple[int, int]:
+    try:
+        with open(f"/proc/{pid}/io", "r", encoding="ascii") as handle:
+            text = handle.read()
+    except OSError:
+        return (0, 0)
+    values: dict[str, int] = {}
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        if value.strip().isdigit():
+            values[key.strip()] = int(value.strip())
+    return (values.get("read_bytes", 0), values.get("write_bytes", 0))
+
+
+def system_cpu_ticks() -> tuple[int, int]:
+    try:
+        with open("/proc/stat", "r", encoding="ascii") as handle:
+            fields = handle.readline().split()
+    except OSError:
+        return (0, 1)
+    if not fields or fields[0] != "cpu":
+        return (0, 1)
+    values = [int(item) for item in fields[1:] if item.isdigit()]
+    if len(values) < 4:
+        return (0, 1)
+    idle = values[3] + (values[4] if len(values) > 4 else 0)
+    total = sum(values)
+    return (total - idle, total)
+
+
+def memory() -> dict[str, int]:
+    values: dict[str, int] = {}
+    try:
+        with open("/proc/meminfo", "r", encoding="ascii") as handle:
+            for line in handle:
+                key, _, rest = line.partition(":")
+                parts = rest.split()
+                if parts and parts[0].isdigit():
+                    values[key.strip()] = int(parts[0]) * 1024
+    except OSError:
+        pass
+    total = values.get("MemTotal", 0)
+    available = values.get("MemAvailable")
+    if available is None:
+        available = values.get("MemFree", 0) + values.get("Buffers", 0) + values.get("Cached", 0)
+    used = max(0, total - available)
+    return {
+        "total_bytes": total,
+        "available_bytes": available,
+        "used_bytes": used,
+        "free_bytes": values.get("MemFree", 0),
+        "cached_bytes": values.get("Cached", 0),
+    }
+
+
+def load_average() -> list[float]:
+    try:
+        with open("/proc/loadavg", "r", encoding="ascii") as handle:
+            return [float(item) for item in handle.read().split()[:3]]
+    except (OSError, ValueError):
+        return [0.0, 0.0, 0.0]
+
+
+def whole_disks() -> set[str]:
+    try:
+        names = os.listdir("/sys/block")
+    except OSError:
+        return set()
+    return {name for name in names if not name.startswith(_WHOLE_DISK_EXCLUDES)}
+
+
+def disk_sectors() -> tuple[int, int]:
+    """Sectors read and written across whole block devices."""
+    disks = whole_disks()
+    read_sectors = 0
+    write_sectors = 0
+    try:
+        with open("/proc/diskstats", "r", encoding="ascii") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) < 10 or fields[2] not in disks:
+                    continue
+                try:
+                    read_sectors += int(fields[5])
+                    write_sectors += int(fields[9])
+                except ValueError:
+                    continue
+    except OSError:
+        return (0, 0)
+    return (read_sectors, write_sectors)
+
+
+def disk_usage(path: str) -> DiskUsage | None:
+    try:
+        stats = os.statvfs(path)
+    except OSError:
+        return None
+    total = stats.f_blocks * stats.f_frsize
+    free = stats.f_bavail * stats.f_frsize
+    used = max(0, total - free)
+    return DiskUsage(
+        path=path,
+        total_bytes=total,
+        free_bytes=free,
+        used_bytes=used,
+        used_percent=(used / total * 100.0) if total else 0.0,
+    )
+
+
+class ProcessCpuMeter:
+    """CPU percent for a changing set of pids (can exceed 100 with threads)."""
+
+    def __init__(self) -> None:
+        self._previous: dict[int, tuple[int, int, int]] = {}
+
+    def sample(self, pids: Iterable[int], now_ns: int) -> float:
+        current: dict[int, tuple[int, int, int]] = {}
+        for pid in pids:
+            stat = read_stat(pid)
+            if stat is not None:
+                current[pid] = (stat.ticks, stat.starttime, now_ns)
+        total = 0.0
+        for pid, (ticks, starttime, stamp) in current.items():
+            old = self._previous.get(pid)
+            if old is None or old[1] != starttime:
+                continue
+            elapsed = (stamp - old[2]) / 1e9
+            if elapsed <= 0:
+                continue
+            total += max(0, ticks - old[0]) / CLK_TCK / elapsed * 100.0
+        self._previous = current
+        return total
+
+
+class SystemCpuMeter:
+    def __init__(self) -> None:
+        self._previous: tuple[int, int, int] | None = None
+
+    def sample(self, now_ns: int) -> float:
+        busy, total = system_cpu_ticks()
+        previous = self._previous
+        self._previous = (busy, total, now_ns)
+        if previous is None:
+            return 0.0
+        busy_delta = busy - previous[0]
+        total_delta = total - previous[1]
+        if total_delta <= 0:
+            return 0.0
+        return max(0.0, min(100.0, busy_delta / total_delta * 100.0))
+
+
+class DiskIoMeter:
+    def __init__(self) -> None:
+        self._previous: tuple[int, int, int] | None = None
+
+    def sample(self, now_ns: int) -> tuple[int, int]:
+        read_sectors, write_sectors = disk_sectors()
+        previous = self._previous
+        self._previous = (read_sectors, write_sectors, now_ns)
+        if previous is None:
+            return (0, 0)
+        elapsed = max(1e-9, (now_ns - previous[2]) / 1e9)
+        read_bps = max(0, read_sectors - previous[0]) * 512 / elapsed
+        write_bps = max(0, write_sectors - previous[1]) * 512 / elapsed
+        return (int(read_bps), int(write_bps))
+
+
+class ProcessIoMeter:
+    def __init__(self) -> None:
+        self._previous: dict[int, tuple[int, int, int, int]] = {}
+
+    def sample(self, pids: Iterable[int], now_ns: int) -> tuple[int, int]:
+        current: dict[int, tuple[int, int, int, int]] = {}
+        total_read = 0
+        total_write = 0
+        for pid in pids:
+            stat = read_stat(pid)
+            if stat is None:
+                continue
+            read_bytes, write_bytes = process_io(pid)
+            current[pid] = (read_bytes, write_bytes, stat.starttime, now_ns)
+            old = self._previous.get(pid)
+            if old is None or old[2] != stat.starttime:
+                continue
+            elapsed = (now_ns - old[3]) / 1e9
+            if elapsed <= 0:
+                continue
+            total_read += max(0, read_bytes - old[0])
+            total_write += max(0, write_bytes - old[1])
+        self._previous = current
+        # The caller divides by elapsed if it wants a rate; keep bytes for now.
+        return (total_read, total_write)
+
+
+class Rate:
+    """Turn cumulative byte counters into a smoothed bytes/second value."""
+
+    def __init__(self) -> None:
+        self._last: tuple[int, int] | None = None
+        self._value = (0.0, 0.0)
+
+    def update(self, read_bytes: int, write_bytes: int, elapsed: float) -> tuple[int, int]:
+        if self._last is None or elapsed <= 0:
+            self._last = (read_bytes, write_bytes)
+            return (int(self._value[0]), int(self._value[1]))
+        read_rate = max(0, read_bytes - self._last[0]) / elapsed
+        write_rate = max(0, write_bytes - self._last[1]) / elapsed
+        self._last = (read_bytes, write_bytes)
+        # Exponential smoothing keeps the bar readable at 2 Hz.
+        self._value = (
+            read_rate if self._value[0] == 0 else self._value[0] * 0.5 + read_rate * 0.5,
+            write_rate if self._value[1] == 0 else self._value[1] * 0.5 + write_rate * 0.5,
+        )
+        return (int(self._value[0]), int(self._value[1]))

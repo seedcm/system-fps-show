@@ -1,0 +1,123 @@
+# 架构
+
+```
+┌──────────────────────────┐
+│       Omarchy shell      │
+│  ┌────────────────────┐  │
+│  │ seedcm.system-fps- │  │
+│  │ show  BarWidget    │  │
+│  └─────────┬──────────┘  │
+└────────────┼─────────────┘
+             │ read every change (FileView) + 1 s fallback
+             ▼
+  $XDG_RUNTIME_DIR/system-fps-show/state.json
+             ▲
+             │ atomic write, 2 Hz
+┌────────────┴─────────────┐        ┌─────────────────────────┐
+│  fps-show daemon (Python)│◀──────▶│ Hyprland command socket │
+│                          │        └─────────────────────────┘
+│  /proc  DRM fdinfo       │
+│  nvidia-smi   statvfs    │
+│  /dev/shm probe files    │◀──────┐
+└──────────────────────────┘       │ frame timestamps
+                                   │
+                    ┌──────────────┴───────────────┐
+                    │  libfpsprobe_gl.so (EGL/GLX) │
+                    │  libfpsprobe_vk.so (Vulkan)  │
+                    └──────────────────────────────┘
+```
+
+## 守护进程
+
+`fps-show daemon` 是一个 systemd 用户服务（`system-fps-show.service`）。它每 `interval_ms` 执行一轮：
+
+1. 从 Hyprland 命令 socket 取焦点窗口与显示器 JSON（不是每轮 fork `hyprctl`）。
+2. 用 `/proc/<pid>/task/<pid>/children` 递归得到窗口进程树（最多 512 个 pid）。
+3. 采样 CPU、内存、进程 IO、整机磁盘 IO、显卡和 FPS 探针文件。
+4. 组装状态并用 `tempfile + fsync + os.replace` 原子写 `state.json`（权限 0600，目录 0700）。
+5. 进程退出时删除状态文件，栏上会立刻显示“后台服务未运行”。
+
+第一次采样没有前值，CPU / 磁盘速率显示 0；第二个周期开始是真实值。焦点切换后进程树变了，也会从 0 重新建立基线。
+
+### 模块
+
+| 文件 | 职责 |
+| --- | --- |
+| `hyprland.py` | AF_UNIX 命令 socket、窗口/显示器缓存 |
+| `procfs.py` | `/proc` 解析、进程树、CPU/磁盘/内存增量计量 |
+| `gpu.py` | DRM fdinfo 每进程 GPU 时间、NVIDIA pmon 线程、适配器发现 |
+| `fps.py` | 探针共享内存读取、MangoHud 日志回退、FPS 平滑与历史 |
+| `collector.py` | 汇总一轮状态，单点容错（某个采集器失败不影响其它字段） |
+| `daemon.py` | 锁、信号、节拍、原子写、单次模式 |
+| `cli.py` | `status` / `doctor` / `preview` / `config` |
+| `mock.py` | 固定的示例状态，供截图和 UI 测试 |
+
+## State JSON
+
+```json
+{
+  "schema": 1,
+  "app": {"name": "system-fps-show", "version": "1.0.0", "pid": 198209},
+  "generated_at": 1796546648.9,
+  "uptime_s": 3600.0,
+  "interval_ms": 500,
+  "hyprland": {"ok": true, "signature": "...", "error": null},
+  "window": {
+    "title": "ELDEN RING", "class": "steam_app_1245620", "address": "0x...",
+    "pid": 4242, "xwayland": true, "fullscreen": 1,
+    "monitor": "eDP-2", "workspace": "2",
+    "size": {"width": 3072, "height": 1920},
+    "position": {"x": 0, "y": 0}
+  },
+  "process": {
+    "pid": 4242, "name": "eldenring.exe", "cmdline": "...", "threads": 38,
+    "pids": [4242, 4243], "pids_total": 3, "rss_bytes": 6710000000
+  },
+  "cpu": {"process_percent": 143.2, "system_percent": 22.8, "cores": 16, "load": [3.21, 2.74, 2.12]},
+  "gpu": {
+    "name": "Intel Arc Graphics (Meteor Lake-P)", "vendor": "intel",
+    "pdev": "0000:00:02.0", "process_percent": 67.8, "system_percent": null,
+    "memory_process_bytes": 2147000000, "memory_used_bytes": null,
+    "memory_total_bytes": null, "temperature_c": null, "source": "fdinfo",
+    "adapters": [{"name": "...", "vendor": "intel", "pdev": "...", "process_percent": 67.8, "system_percent": null}]
+  },
+  "memory": {"process_bytes": 6710000000, "system_used_bytes": 13200000000, "system_total_bytes": 33067139072, "system_available_bytes": 19179315200},
+  "disk": {
+    "process_read_bps": 12800000, "process_write_bps": 1450000,
+    "system_read_bps": 48200000, "system_write_bps": 9800000,
+    "paths": [{"path": "/", "total_bytes": 931000000000, "free_bytes": 412000000000, "used_bytes": 519000000000, "used_percent": 55.7}]
+  },
+  "display": {"name": "eDP-2", "width": 3072, "height": 1920, "logical_width": 2304, "logical_height": 1440, "refresh_hz": 165.0, "scale": 1.333, "x": 0, "y": 0},
+  "fps": {
+    "available": true, "value": 118.4, "frametime_ms": 8.44,
+    "source": "probe", "api": "vulkan", "pid": 4242,
+    "frames": 118, "age_ms": 12, "idle": false, "hint": null,
+    "history": [118.2, 118.4, 118.6]
+  },
+  "errors": []
+}
+```
+
+单位约定：
+
+- CPU / GPU 百分比：`0–100`；进程 CPU 可以超过 100（多线程，和 `top` 一样）。
+- 内存、显存、磁盘：字节。
+- 磁盘吞吐：字节/秒。
+- 分辨率：物理像素；`logical_*` 是除以 `scale` 后的逻辑像素。
+- `fps.value` 是最近 `fps_window_s` 内帧间隔中位数的倒数，再做指数平滑；`idle` 表示超过 400 ms 没有新帧。
+
+前端只依赖 `schema`、`generated_at` 和上述字段；缺字段时全部按“无数据”处理，不假设后端版本。
+
+## 性能
+
+- 默认 2 Hz；每个周期只读几十个文件，典型 CPU 占用远低于 1%。
+- NVIDIA `pmon` 是慢查询，放在单独线程里，每 2 秒一次；主循环不等它。
+- 进程树的 fd 扫描只覆盖焦点窗口的子树，不会遍历全系统。
+- 探针每个呈现帧只做一次 `clock_gettime` 和几次共享内存写，正常游戏里开销可以忽略。
+
+## 安全
+
+- 守护进程不执行网络请求，不接受外部输入命令。
+- `state.json` 由用户私有目录保护；探针文件同样 0600。
+- 窗口标题、class、进程名都视为不可信文本：QML 里使用 `Text.PlainText`，共享 tooltip 先转义 `& < >`。
+- 探针只拦截呈现调用计数，不读游戏内存；但第三方 Vulkan 层/预加载仍可能被反作弊拦截。

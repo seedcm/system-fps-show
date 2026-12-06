@@ -1,0 +1,18 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install build tools
+        run: pacman -Syu --noconfirm python gcc make git
+      - uses: actions/checkout@v4
+      - name: Build 64-bit probes
+        run: make -C probe all
+      - name: Run unit tests
+        run: make test

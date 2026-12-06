@@ -1,0 +1,79 @@
+#!/bin/sh
+# Launch a game with the frame probe preloaded.
+#
+#   fps-launch %command%          (Steam launch options)
+#   fps-launch ./game             (native game)
+#
+# 32-bit games are detected from the executable path when possible; force it
+# with FPS_SHOW_32=1 if detection misses.
+set -eu
+
+SELF=$(readlink -f "$0")
+BIN_DIR=$(dirname "$SELF")
+PROBE_ROOT=""
+for candidate in "$BIN_DIR/../lib/system-fps-show/probe" "$BIN_DIR/../probe"; do
+  if [ -d "$candidate" ]; then
+    PROBE_ROOT=$(readlink -f "$candidate")
+    break
+  fi
+done
+if [ -z "$PROBE_ROOT" ]; then
+  echo "fps-launch: probe directory not found next to $SELF" >&2
+  echo "fps-launch: run ./install.sh first, or set FPS_SHOW_PROBE_ROOT" >&2
+  PROBE_ROOT=${FPS_SHOW_PROBE_ROOT:-}
+fi
+if [ -z "$PROBE_ROOT" ] || [ ! -d "$PROBE_ROOT" ]; then
+  exit 127
+fi
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: fps-launch <command> [args...]" >&2
+  exit 2
+fi
+
+ARCH=64
+if [ "${FPS_SHOW_32:-0}" = "1" ]; then
+  ARCH=32
+else
+  # Prefer a PE executable: it is the game itself rather than the runtime.
+  for arg in "$@"; do
+    case "$arg" in
+      *.exe|*.EXE)
+        if [ -f "$arg" ] && command -v file >/dev/null 2>&1; then
+          desc=$(file -b "$arg" 2>/dev/null || true)
+          case "$desc" in
+            *"PE32+ executable"*) ARCH=64 ;;
+            *"PE32 executable"*) ARCH=32 ;;
+          esac
+        fi
+        ;;
+    esac
+  done
+  if [ "$ARCH" = "64" ]; then
+    for arg in "$@"; do
+      [ -f "$arg" ] || continue
+      command -v file >/dev/null 2>&1 || break
+      desc=$(file -b "$arg" 2>/dev/null || true)
+      case "$desc" in
+        *"ELF 32-bit"*) ARCH=32; break ;;
+      esac
+    done
+  fi
+fi
+
+GL_LIB="$PROBE_ROOT/$ARCH/libfpsprobe_gl.so"
+VK_DIR="$PROBE_ROOT/vk$ARCH"
+
+export FPS_SHOW_PROBE=1
+if [ -f "$GL_LIB" ]; then
+  export LD_PRELOAD="$GL_LIB${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+if [ -d "$VK_DIR" ]; then
+  export VK_LAYER_PATH="$VK_DIR${VK_LAYER_PATH:+:$VK_LAYER_PATH}"
+  case "${VK_INSTANCE_LAYERS:-}" in
+    *VK_LAYER_FPS_SHOW_probe*) ;;
+    *) export VK_INSTANCE_LAYERS="VK_LAYER_FPS_SHOW_probe${VK_INSTANCE_LAYERS:+:$VK_INSTANCE_LAYERS}" ;;
+  esac
+fi
+
+exec "$@"

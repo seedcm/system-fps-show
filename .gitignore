@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+probe/build/
+probe/build32/
+probe/64/
+probe/32/
+probe/vk64/
+probe/vk32/
+build/
+dist/
+*.png.tmp

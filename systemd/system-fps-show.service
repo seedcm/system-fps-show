@@ -1,0 +1,16 @@
+[Unit]
+Description=system-fps-show focused-window and system metrics
+Documentation=https://github.com/seedcm/system-fps-show
+# The daemon tolerates starting before Hyprland: it retries its IPC socket.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=@EXECUTABLE@ daemon
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
