@@ -44,7 +44,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `hyprland.py` | AF_UNIX 命令 socket、窗口/显示器缓存 |
-| `procfs.py` | `/proc` 解析、进程树、CPU/磁盘/内存增量计量 |
+| `procfs.py` | `/proc` 解析、进程树、CPU/磁盘/内存/网络增量计量 |
 | `gpu.py` | DRM fdinfo 每进程 GPU 时间、NVIDIA pmon 线程、适配器发现 |
 | `thermal.py` | hwmon 温度、cpufreq / GPU 频率、NVMe / SATA 硬盘温度 |
 | `fps.py` | 探针共享内存读取、MangoHud 日志回退、FPS 平滑与历史 |
@@ -102,6 +102,10 @@
     "devices": [{"name": "nvme0n1", "model": "XG7000-2TB 2242", "temperature_c": 43.9, "sensor": "Composite", "source": "nvme"}],
     "paths": [{"path": "/", "total_bytes": 931000000000, "free_bytes": 412000000000, "used_bytes": 519000000000, "used_percent": 55.7}]
   },
+  "network": {
+    "rx_bps": 1600000, "tx_bps": 240000, "scope": "system",
+    "interfaces": [{"name": "wlan0", "rx_bps": 1600000, "tx_bps": 240000}]
+  },
   "display": {"name": "eDP-2", "width": 3072, "height": 1920, "logical_width": 2304, "logical_height": 1440, "refresh_hz": 165.0, "scale": 1.333, "x": 0, "y": 0},
   "fps": {
     "available": true, "value": 118.4, "frametime_ms": 8.44,
@@ -123,6 +127,7 @@
 - `cpu.temperature_c`、`gpu.temperature_c`、`disk.temperature_c` 是设备级传感器读数；进程没有独立温度。`gpu.adapters[]` 保留每块显卡各自的温度/频率，便于区分 iGPU 与 dGPU。
 - `cpu.frequency_mhz` 是各策略当前频率的平均值，`frequency_max_mhz` 是当前最高核，`frequency_cap_mhz` 是硬件上限。
 - `disk.busy_percent` 是各整盘 `io_ticks` 增量除以时间后的最大值。
+- `network` 是整机统计（`scope: "system"`），单位字节/秒；Linux 没有通用的每进程网络字节计数接口。
 
 前端只依赖 `schema`、`generated_at` 和上述字段；缺字段时全部按“无数据”处理，不假设后端版本。
 

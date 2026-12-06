@@ -28,6 +28,7 @@ BarWidget {
   readonly property var gpu: hasSnapshot ? (snapshot.gpu || ({})) : ({})
   readonly property var mem: hasSnapshot ? (snapshot.memory || ({})) : ({})
   readonly property var disk: hasSnapshot ? (snapshot.disk || ({})) : ({})
+  readonly property var net: hasSnapshot ? (snapshot.network || ({})) : ({})
   readonly property var disp: hasSnapshot ? (snapshot.display || null) : null
 
   readonly property bool fresh: hasSnapshot
@@ -48,13 +49,13 @@ BarWidget {
   }
 
   readonly property var segments: {
-    var raw = String(root.setting("segments", "fps,cpu,gpu,mem,disk,res")).split(",")
+    var raw = String(root.setting("segments", "cpu,gpu,fps,net,mem,disk,res")).split(",")
     var out = []
     for (var i = 0; i < raw.length; i++) {
       var item = raw[i].trim()
       if (item !== "") out.push(item)
     }
-    if (out.length === 0) out = ["fps", "cpu", "gpu", "mem", "disk", "res"]
+    if (out.length === 0) out = ["cpu", "gpu", "fps", "net", "mem", "disk", "res"]
     return out
   }
 
@@ -62,6 +63,8 @@ BarWidget {
     var value = root.setting("compact", false)
     return root.vertical || value === true || String(value).toLowerCase() === "true"
   }
+  readonly property bool line1Visible: hasSegment("cpu") || hasSegment("gpu") || hasSegment("fps") || hasSegment("net")
+  readonly property bool line2Visible: !compact && (hasSegment("mem") || hasSegment("disk") || hasSegment("res"))
   readonly property real cpuTemperature: isNum(cpu.temperature_c) ? Number(cpu.temperature_c) : -1
   readonly property real gpuTemperature: isNum(gpu.temperature_c) ? Number(gpu.temperature_c) : -1
   readonly property real diskTemperature: isNum(disk.temperature_c) ? Number(disk.temperature_c) : -1
@@ -179,6 +182,11 @@ BarWidget {
 
   function resBar() {
     return "󰍹 " + (disp ? String(disp.width) + "×" + String(disp.height) : "--")
+  }
+
+  function netBar() {
+    if (!fresh) return "󰛳 --"
+    return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
   }
 
   function tooltipText() {
@@ -353,6 +361,23 @@ BarWidget {
     return parts.join(" · ")
   }
 
+  function networkValue() {
+    if (!fresh) return "—"
+    return "↓ " + rate(net.rx_bps) + "  ·  ↑ " + rate(net.tx_bps)
+  }
+
+  function networkDetail() {
+    if (!fresh) return ""
+    var parts = [strings.t("system")]
+    if (net.interfaces && net.interfaces.length) {
+      for (var i = 0; i < Math.min(2, net.interfaces.length); i++) {
+        var item = net.interfaces[i]
+        parts.push(String(item.name) + " ↓" + rateShort(item.rx_bps) + " ↑" + rateShort(item.tx_bps))
+      }
+    }
+    return parts.join(" · ")
+  }
+
   function displayDetail() {
     if (!fresh || !disp) return ""
     var parts = []
@@ -446,66 +471,107 @@ BarWidget {
   Item {
     id: barContent
     anchors.centerIn: parent
-    width: barRow.implicitWidth
-    height: barRow.implicitHeight
+    width: barColumn.width
+    height: barColumn.height
     opacity: mouseArea.pressed ? 0.55 : 1
 
     Behavior on opacity {
       NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
     }
 
-    Row {
-      id: barRow
-      spacing: Style.space(7)
 
-      Text {
-        textFormat: Text.PlainText
-        visible: root.hasSegment("fps") || !root.fresh
-        text: root.fpsBar()
-        color: Commons.Color.accent
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-        font.bold: true
+    Item {
+      id: barColumn
+      width: Math.max(row1.implicitWidth, row2.visible ? row2.implicitWidth : 0)
+      height: Style.space(24)
+
+      Row {
+        id: row1
+        visible: root.line1Visible || !root.fresh
+        y: 0
+        height: Style.space(13)
+        spacing: Style.space(7)
+
+        Text {
+          textFormat: Text.PlainText
+          visible: root.fresh && root.hasSegment("cpu")
+          text: root.cpuBar()
+          color: root.uiFg
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: root.fresh && root.hasSegment("gpu")
+          text: root.gpuBar()
+          color: root.uiFg
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: root.hasSegment("fps") || !root.fresh
+          text: root.fpsBar()
+          color: Commons.Color.accent
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+          font.bold: true
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: root.fresh && root.hasSegment("net")
+          text: root.netBar()
+          color: root.uiFg
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+        }
       }
-      Text {
-        textFormat: Text.PlainText
-        visible: root.fresh && root.hasSegment("cpu")
-        text: root.cpuBar()
-        color: root.uiFg
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-      }
-      Text {
-        textFormat: Text.PlainText
-        visible: root.fresh && root.hasSegment("gpu")
-        text: root.gpuBar()
-        color: root.uiFg
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-      }
-      Text {
-        textFormat: Text.PlainText
-        visible: root.fresh && !root.compact && root.hasSegment("mem")
-        text: root.memBar()
-        color: Qt.darker(root.uiFg, 1.45)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-      }
-      Text {
-        textFormat: Text.PlainText
-        visible: root.fresh && !root.compact && root.hasSegment("disk")
-        text: root.diskBar()
-        color: Qt.darker(root.uiFg, 1.45)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-      }
-      Text {
-        textFormat: Text.PlainText
-        visible: root.fresh && !root.compact && root.hasSegment("res")
-        text: root.resBar()
-        color: Qt.darker(root.uiFg, 1.45)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
+
+      Row {
+        id: row2
+        visible: root.fresh && root.line2Visible
+        y: row1.visible ? Style.space(13) : 0
+        height: Style.space(11)
+        spacing: Style.space(7)
+
+        Text {
+          textFormat: Text.PlainText
+          visible: root.hasSegment("mem")
+          text: root.memBar()
+          color: Qt.darker(root.uiFg, 1.45)
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Math.max(8, Style.font.caption - 1)
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: root.hasSegment("disk")
+          text: root.diskBar()
+          color: Qt.darker(root.uiFg, 1.45)
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Math.max(8, Style.font.caption - 1)
+        }
+        Text {
+          textFormat: Text.PlainText
+          visible: root.hasSegment("res")
+          text: root.resBar()
+          color: Qt.darker(root.uiFg, 1.45)
+          height: parent.height
+          verticalAlignment: Text.AlignVCenter
+          font.family: root.uiFont
+          font.pixelSize: Math.max(8, Style.font.caption - 1)
+        }
       }
     }
   }
@@ -690,6 +756,13 @@ BarWidget {
         value: root.diskValue()
         detail: root.diskDetail()
         detail2: root.diskDetail2()
+      }
+
+      MetricRow {
+        glyph: "󰛳"
+        label: strings.t("network")
+        value: root.networkValue()
+        detail: root.networkDetail()
       }
 
       MetricRow {

@@ -39,5 +39,6 @@
   "temperature": "温度",
   "swap": "交换",
   "busy": "忙碌",
-  "vram": "显存"
+  "vram": "显存",
+  "network": "网络"
 }

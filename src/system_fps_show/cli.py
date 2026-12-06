@@ -53,6 +53,7 @@ def pretty(state: dict[str, Any]) -> str:
     gpu = state.get("gpu") or {}
     memory = state.get("memory") or {}
     disk = state.get("disk") or {}
+    network = state.get("network") or {}
     display = state.get("display") or {}
     fps = state.get("fps") or {}
     lines: list[str] = []
@@ -118,6 +119,16 @@ def pretty(state: dict[str, Any]) -> str:
     if disk.get("temperature_c") is not None:
         disk_line += f"   {disk['temperature_c']}°C"
     lines.append(disk_line)
+    net_line = (
+        f"Network  ↓ {human_rate(network.get('rx_bps'))}   "
+        f"↑ {human_rate(network.get('tx_bps'))}"
+    )
+    if network.get("interfaces"):
+        net_line += "   " + ", ".join(
+            f"{item['name']} ↓{human_rate(item.get('rx_bps'))} ↑{human_rate(item.get('tx_bps'))}"
+            for item in network["interfaces"][:2]
+        )
+    lines.append(net_line)
     if display:
         lines.append(
             f"Display  {display.get('name')} {display.get('width')}x{display.get('height')} "

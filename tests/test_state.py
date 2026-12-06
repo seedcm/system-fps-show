@@ -27,6 +27,8 @@ class StateTest(unittest.TestCase):
         self.assertIn("busy_percent", state["disk"])
         self.assertIn("devices", state["disk"])
         self.assertIn("temperature_c", state["gpu"])
+        self.assertIn("rx_bps", state["network"])
+        self.assertIn("tx_bps", state["network"])
 
     def test_pretty_contains_sections(self) -> None:
         text = pretty(build_mock_state())

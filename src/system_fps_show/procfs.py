@@ -247,6 +247,68 @@ def disk_sectors() -> tuple[int, int]:
     return (read_sectors, write_sectors)
 
 
+_VIRTUAL_NET_PREFIXES = ("lo", "veth", "docker", "br-", "virbr")
+
+
+def network_counters() -> dict[str, tuple[int, int]]:
+    """Cumulative rx/tx bytes per non-loopback interface."""
+    counters: dict[str, tuple[int, int]] = {}
+    try:
+        with open("/proc/net/dev", "r", encoding="ascii") as handle:
+            lines = handle.readlines()[2:]
+    except OSError:
+        return counters
+    for line in lines:
+        name, separator, rest = line.partition(":")
+        if not separator:
+            continue
+        name = name.strip()
+        if name.startswith(_VIRTUAL_NET_PREFIXES):
+            continue
+        fields = rest.split()
+        if len(fields) < 9:
+            continue
+        try:
+            counters[name] = (int(fields[0]), int(fields[8]))
+        except ValueError:
+            continue
+    return counters
+
+
+class NetworkMeter:
+    def __init__(self) -> None:
+        self._previous: tuple[dict[str, tuple[int, int]], int] | None = None
+
+    def sample(self, now_ns: int) -> dict[str, object]:
+        counters = network_counters()
+        previous = self._previous
+        self._previous = (counters, now_ns)
+        if previous is None:
+            interfaces: list[dict[str, object]] = []
+            return {"rx_bps": 0, "tx_bps": 0, "scope": "system", "interfaces": interfaces}
+        elapsed = max(1e-9, (now_ns - previous[1]) / 1e9)
+        interfaces = []
+        total_rx = 0
+        total_tx = 0
+        names = sorted(set(counters) | set(previous[0]))
+        for name in names:
+            old_rx, old_tx = previous[0].get(name, (0, 0))
+            new_rx, new_tx = counters.get(name, (0, 0))
+            rx = int(max(0, new_rx - old_rx) / elapsed)
+            tx = int(max(0, new_tx - old_tx) / elapsed)
+            total_rx += rx
+            total_tx += tx
+            if rx or tx:
+                interfaces.append({"name": name, "rx_bps": rx, "tx_bps": tx})
+        interfaces.sort(key=lambda item: int(item["rx_bps"]) + int(item["tx_bps"]), reverse=True)
+        return {
+            "rx_bps": total_rx,
+            "tx_bps": total_tx,
+            "scope": "system",
+            "interfaces": interfaces,
+        }
+
+
 def disk_usage(path: str) -> DiskUsage | None:
     try:
         stats = os.statvfs(path)

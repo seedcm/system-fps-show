@@ -118,6 +118,14 @@ def build_mock_state() -> dict:
                 }
             ],
         },
+        "network": {
+            "rx_bps": 1_600_000,
+            "tx_bps": 240_000,
+            "scope": "system",
+            "interfaces": [
+                {"name": "wlan0", "rx_bps": 1_600_000, "tx_bps": 240_000},
+            ],
+        },
         "display": {
             "name": "eDP-2",
             "width": 3072,

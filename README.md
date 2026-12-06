@@ -1,6 +1,6 @@
 # FPS 显示器 · system-fps-show
 
-在 Omarchy 顶栏右侧实时显示**当前焦点窗口的 FPS**，以及它背后的处理器、显卡、内存、硬盘和分辨率。点一下就能展开详情；没有焦点窗口时也能看到整机状态。
+在 Omarchy 顶栏右侧实时显示**当前焦点窗口的 FPS、处理器、显卡、网络速度**，以及它背后的内存、硬盘和分辨率。点一下就能展开详情；没有焦点窗口时也能看到整机状态。
 
 ![顶栏与详情弹窗](docs/screenshot.png)
 
@@ -13,6 +13,7 @@
 - **内存**：进程 RSS 及占整机比例、整机已用 / 总量、Swap 用量。
 - **硬盘**：进程读写吞吐、整机读写吞吐、磁盘忙碌比例、每块 NVMe / SATA 盘温度、挂载点用量。
 - **温度**：CPU 封装、GPU、硬盘温度集中成一行；温度是设备级读数，不是“某个进程的份额”。
+- **网络**：整机实时下行 / 上行速度，弹窗里列出活跃网卡的速率；Linux 没有通用的“每进程网络字节数”，所以这里是整机口径。
 - **分辨率**：物理分辨率、刷新率、缩放，以及窗口尺寸。
 - **不轮询 shell 命令**：后台守护进程直接读 `/proc`、DRM fdinfo 和 Hyprland IPC，每 0.5 秒原子更新一份 `state.json`，插件只读这个小文件。
 - 中英文界面跟随 Omarchy 语言设置；跟随主题色、字体、动画和栏位置。
@@ -56,13 +57,14 @@ fps-show status
 
 ### 顶栏
 
-右侧默认一行显示全部关键指标：
+右侧默认显示两行：
 
 ```
-󰓅 118  󰘚 143% 51°  󰟽 68% 62°  󰍛 6.2G  󰋊 13.6M/s 44°  󰍹 3072×1920
+󰘚 143% 51°   󰟽 68% 62°   󰓅 118   󰛳 ↓1.5M/s ↑234K/s
+󰍛 6.2G   󰋊 13.6M/s 44°   󰍹 3072×1920
 ```
 
-依次是 FPS、焦点进程 CPU（带封装温度）、GPU（带温度）、焦点进程内存、焦点进程磁盘读写合计（带最高硬盘温度）和分辨率。没有焦点窗口时，CPU / GPU / 内存 / 硬盘自动显示整机值。
+第一行是焦点进程的 CPU（带封装温度）、GPU（带温度）、FPS，以及整机网络下行/上行速度；第二行是焦点进程内存、焦点进程磁盘读写合计（带最高硬盘温度）和分辨率。没有焦点窗口时，CPU / GPU / 内存 / 硬盘自动显示整机值。
 
 - 左键：打开详情弹窗（再次左键或点外面关闭）。
 - 右键：立即重新读取状态。
@@ -74,15 +76,15 @@ omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
 ```
 
-默认全开（`fps,cpu,gpu,mem,disk,res`），可以按需裁剪：
+默认全开（`cpu,gpu,fps,net,mem,disk,res`），可以按需裁剪：
 
 ```bash
-omarchy bar set seedcm.system-fps-show segments "fps,cpu"
-omarchy bar set seedcm.system-fps-show segments "fps,gpu,mem,disk,res"
-omarchy bar set seedcm.system-fps-show segments "fps,cpu,gpu,mem,disk,res"
+omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps"
+omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps,net"
+omarchy bar set seedcm.system-fps-show segments "cpu,gpu,fps,net,mem,disk,res"
 ```
 
-如果只要 FPS / CPU / GPU 三项、隐藏内存/硬盘/分辨率，可以打开紧凑模式：
+如果只要第一行（CPU / GPU / FPS / 网络）、隐藏内存/硬盘/分辨率，可以打开紧凑模式：
 
 ```bash
 omarchy bar set seedcm.system-fps-show compact true
@@ -184,6 +186,7 @@ systemctl --user restart system-fps-show.service
 | GPU（NVIDIA） | `nvidia-smi` 整卡查询（利用率、显存、温度、频率、功耗）+ `nvidia-smi pmon` 每进程利用率 |
 | 内存 | `/proc/meminfo`、`/proc/<pid>/status` |
 | 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs`；温度走 `nvme` / `drivetemp` hwmon |
+| 网络 | `/proc/net/dev`（跳过 lo 和常见的容器虚拟网卡，整机口径） |
 | 分辨率 | Hyprland 显示器 `width/height/refreshRate/scale` + 窗口 `size` |
 
 守护进程的单一输出是：

@@ -39,5 +39,6 @@
   "temperature": "Temp",
   "swap": "Swap",
   "busy": "busy",
-  "vram": "VRAM"
+  "vram": "VRAM",
+  "network": "Network"
 }

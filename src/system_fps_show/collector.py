@@ -80,6 +80,7 @@ class Collector:
         self.process_cpu = procfs.ProcessCpuMeter()
         self.system_cpu = procfs.SystemCpuMeter()
         self.disk_io = procfs.DiskIoMeter()
+        self.network = procfs.NetworkMeter()
         self.process_io = procfs.ProcessIoMeter()
         self._process_rates = (0.0, 0.0)
         self._last_tick_ns: int | None = None
@@ -162,6 +163,7 @@ class Collector:
             self._process_rates = (0.0, 0.0)
 
         system_read, system_write, disk_busy = self.disk_io.sample(now_ns)
+        network = self.network.sample(now_ns)
 
         display = _display_payload(monitor)
         display_name = display["name"] if display else ""
@@ -278,6 +280,7 @@ class Collector:
                 "devices": disk_temperatures,
                 "paths": usage,
             },
+            "network": network,
             "display": display,
             "fps": fps,
             "errors": errors,
