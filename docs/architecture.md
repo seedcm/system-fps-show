@@ -56,7 +56,9 @@
 ## 顶栏呈现与告警
 
 - 两个独立插件：右上 `seedcm.system-fps-show-global` 显示整机 CPU / GPU / 磁盘 / 内存 / 网络 / 分辨率；左下 `seedcm.system-fps-show` 只显示焦点进程 CPU + CPU 温度、GPU + GPU 温度、网络、实时 FPS。
-- 各列使用固定宽度（随栏高/字号按比例缩放），数值变化不会引起布局抖动，两个插件互不挤压。
+- 各列使用固定宽度（随字号按比例缩放），默认字号为 `Style.font.body`，与菜单栏一致；数值变化不会引起布局抖动，两个插件互不挤压。
+- 显示设置写在各自 shell.json 条目：`showCpu` / `showGpu` / `showDisk` / `showMem` / `showNet` / `showRes`（整机）或 `showCpu` / `showGpu` / `showNet` / `showFps`（焦点），以及 `gap`、`fontSize`、`refreshMs`。设置菜单通过 `omarchy bar set` 写入；停靠通过 `omarchy bar move` 调整。
+- 左键任意一行由整机插件打开系统概览；右键打开共享设置菜单。焦点插件的左/右键通过 `omarchy-shell seedcm.system-fps-show-global openInfo/openSettings` 转发。
 - 网络只有整机口径；焦点行显示的也是整机网络，因为内核没有通用的逐进程网络字节计数。
 - 阈值从各自 shell.json 的插件条目读取（整机：`warnCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnNetMBps`；焦点：`warnProcessCpu`、`warnGpu`、`warnTemp`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
 - 全屏时 bar 窗口被盖住，焦点插件额外创建一个 `WlrLayer.Overlay` 的 `PanelWindow`，只显示焦点行；不占栏位、不抢输入。

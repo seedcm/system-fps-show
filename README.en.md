@@ -4,17 +4,18 @@
 
 Two independent widgets for the Omarchy bar: **a global row in the top-right, a focused-window row in the bottom-left**. The global row covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus row keeps only focused-process CPU/temperature, GPU/temperature, network and live FPS. Fullscreen mode shows only the focus row, overlaid in the top-right.
 
-![Bar and details popup](docs/screenshot.png)
+![Bar and system overview](docs/screenshot.png)
 
 ## Features
 
 - **Split placement**: a global row in the top-right, a focus row in the bottom-left; two separate plugins that never squeeze each other.
 - **Minimal focus row**: focused-process CPU usage + CPU temperature, GPU usage + GPU temperature, network and live FPS only.
-- **Fixed columns**: every metric has a fixed pixel width (scaled with bar height/font size), so values never shift the row or overlap each other.
+- **Fixed columns, bar-native font**: every metric has a fixed pixel width (scaled with font size), so values never shift or overlap; the default font matches the bar font.
 - **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus row.
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
 - **Global row**: CPU, package temperature, GPU, VRAM, temperature, clocks, power, disk throughput/busy/disk temperatures, memory, network and resolution.
-- **Details popup**: left-clicking the focus row still opens the complete focused-process details (CPU/GPU/temperatures/memory/disk/network/resolution).
+- **System overview popup**: left-click either row to open the system overview in the top-right (CPU / GPU / disk / memory / network / resolution).
+- **Configurable display**: right-click either row to choose which items each row shows, plus gap, font size, UI refresh interval and left/right dock.
 - **Network**: system-wide receive / transmit rate. Per-process network is not available without root/eBPF; see below.
 - **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
 - **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input.
@@ -83,15 +84,37 @@ Two independent widgets:
 - **Global row**: system CPU + package temperature, GPU + temperature, disk I/O + busy + disk temperature, memory used/total, network, resolution/refresh rate.
 - **Focus row**: focused-process CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
 - The focus row's network is also system-wide (see “Network scope”).
-- Left-click the focus row to open details; right-click either row to refresh.
-- All columns have fixed widths (scaled with bar height/font), so values never shift or overflow.
+- **Left-click either row**: open the system overview under the top-right row.
+- **Right-click either row**: open the display settings.
+- All columns have fixed widths (scaled with font size), so values never shift or overflow.
 
-Toggle the focus popup from the CLI:
+Open the overview from the CLI:
 
 ```bash
 omarchy-shell seedcm.system-fps-show toggle
 omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
+```
+
+### Display settings
+
+Right-click the global or focus row to open the shared settings menu:
+
+![Display settings](docs/settings.png)
+
+- **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
+- **Focus row items**: CPU, GPU, network and FPS, each toggleable.
+- **Gap**: 0–24 px, applied to both rows.
+- **Font size**: 9–16 px; when unset, follows the bar font (`Style.font.body`, currently 14 px).
+- **UI refresh**: 250–10000 ms; controls how often the plugin reads `state.json`. The daemon still samples at 500 ms.
+- **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.
+
+Settings are stored in each plugin entry in `~/.config/omarchy/shell.json` and hot-reload. They can also be set from the CLI:
+
+```bash
+omarchy bar set seedcm.system-fps-show fontSize 14 --json
+omarchy bar set seedcm.system-fps-show gap 6 --json
+omarchy bar set seedcm.system-fps-show-global showMem false --json
 ```
 
 Restore the placement if it was moved:

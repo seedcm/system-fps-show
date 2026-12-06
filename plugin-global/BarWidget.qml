@@ -5,17 +5,27 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The global half of the monitor. It reads the same state.json as the
-// focused-window widget and draws only the whole-machine summary.
+// Top-right global row. Left click opens the system overview, right click
+// opens the shared display settings for both rows.
 BarWidget {
   id: root
   moduleName: "seedcm.system-fps-show-global"
 
   property var snapshot: ({})
   property bool hasSnapshot: false
+  property bool infoOpen: false
+  property bool settingsOpen: false
   property double clockNow: Date.now()
 
+  property var globalEntry: ({})
+  property var focusEntry: ({})
+  property string dockGlobal: "right"
+  property string dockFocus: "left"
+
   readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/system-fps-show/state.json"
+  readonly property string shellPath: (Quickshell.env("XDG_CONFIG_HOME")
+    || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy/shell.json"
+
   readonly property var cpu: hasSnapshot ? (snapshot.cpu || ({})) : ({})
   readonly property var gpu: hasSnapshot ? (snapshot.gpu || ({})) : ({})
   readonly property var mem: hasSnapshot ? (snapshot.memory || ({})) : ({})
@@ -27,17 +37,6 @@ BarWidget {
     && isNum(snapshot.generated_at)
     && (clockNow / 1000 - Number(snapshot.generated_at)) < 6
 
-  readonly property bool largeBar: barSize >= 30
-  readonly property real metricScale: largeBar ? Math.max(1.18, barSize / 26) : 1.0
-  readonly property int metricHeight: largeBar ? 14 : 12
-
-  readonly property real warnCpu: Number(root.setting("warnCpu", 90))
-  readonly property real warnGpu: Number(root.setting("warnGpu", 90))
-  readonly property real warnMem: Number(root.setting("warnMem", 90))
-  readonly property real warnTemp: Number(root.setting("warnTemp", 80))
-  readonly property real warnDisk: Number(root.setting("warnDisk", 90))
-  readonly property real warnNetMBps: Number(root.setting("warnNetMBps", 0))
-
   readonly property real globalGpuPercent: isNum(gpu.global_percent)
     ? Number(gpu.global_percent)
     : (isNum(gpu.system_percent) ? Number(gpu.system_percent) : -1)
@@ -45,10 +44,15 @@ BarWidget {
     ? Number(gpu.global_temperature_c)
     : (isNum(gpu.temperature_c) ? Number(gpu.temperature_c) : -1)
   readonly property real globalMemPercent: isNum(mem.system_percent)
-    ? Number(mem.system_percent)
-    : (isNum(mem.system_total_bytes) && Number(mem.system_total_bytes) > 0
-      ? Number(mem.system_used_bytes) / Number(mem.system_total_bytes) * 100 : -1)
+    ? Number(mem.system_percent) : -1
   readonly property real globalNetMBps: (Number(net.rx_bps || 0) + Number(net.tx_bps || 0)) / 1048576
+
+  readonly property real warnCpu: Number(root.setting("warnCpu", 90))
+  readonly property real warnGpu: Number(root.setting("warnGpu", 90))
+  readonly property real warnMem: Number(root.setting("warnMem", 90))
+  readonly property real warnTemp: Number(root.setting("warnTemp", 80))
+  readonly property real warnDisk: Number(root.setting("warnDisk", 90))
+  readonly property real warnNetMBps: Number(root.setting("warnNetMBps", 0))
 
   readonly property bool warnGlobalCpu: (warnCpu > 0 && isNum(cpu.system_percent) && Number(cpu.system_percent) >= warnCpu)
     || (warnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= warnTemp)
@@ -58,6 +62,24 @@ BarWidget {
   readonly property bool warnGlobalDisk: (warnDisk > 0 && isNum(disk.busy_percent) && Number(disk.busy_percent) >= warnDisk)
     || (warnTemp > 0 && isNum(disk.temperature_c) && Number(disk.temperature_c) >= warnTemp)
   readonly property bool warnGlobalNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
+
+  readonly property bool showCpu: showFlag(globalEntry, "showCpu")
+  readonly property bool showGpu: showFlag(globalEntry, "showGpu")
+  readonly property bool showDisk: showFlag(globalEntry, "showDisk")
+  readonly property bool showMem: showFlag(globalEntry, "showMem")
+  readonly property bool showNet: showFlag(globalEntry, "showNet")
+  readonly property bool showRes: showFlag(globalEntry, "showRes")
+
+  readonly property real baseFont: Style.font.body
+  readonly property real currentFont: {
+    var value = sharedNumber("fontSize", baseFont)
+    return Math.max(9, Math.min(16, value > 0 ? value : baseFont))
+  }
+  readonly property real fontScale: currentFont / 14
+  readonly property int metricFont: Math.round(currentFont)
+  readonly property int metricHeight: Math.max(12, Math.min(barSize - 2, Math.round(currentFont * 1.3)))
+  readonly property real gapPx: Math.max(0, Math.min(24, sharedNumber("gap", 6)))
+  readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(sharedNumber("refreshMs", 1000))))
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
@@ -98,33 +120,126 @@ BarWidget {
     return isNum(value) && Number(value) >= 0 ? " " + fmt(value, 0) + "°" : ""
   }
 
-  function cpuText() {
+  function showFlag(entry, key) {
+    var value = entry ? entry[key] : undefined
+    return value !== false && String(value) !== "false"
+  }
+
+  function entryNumber(entry, key, fallback) {
+    var value = entry ? entry[key] : undefined
+    if (value === undefined || value === null || value === "") return fallback
+    var number = Number(value)
+    return isNaN(number) ? fallback : number
+  }
+
+  function sharedNumber(key, fallback) {
+    var globalValue = entryNumber(globalEntry, key, undefined)
+    if (globalValue !== undefined) return globalValue
+    var focusValue = entryNumber(focusEntry, key, undefined)
+    return focusValue !== undefined ? focusValue : fallback
+  }
+
+  function parseShell(raw) {
+    try {
+      var data = JSON.parse(raw)
+      var layout = (data.bar || {}).layout || {}
+      var foundGlobal = null
+      var foundFocus = null
+      var globalSection = ""
+      var focusSection = ""
+      for (var section in layout) {
+        var entries = layout[section]
+        if (!Array.isArray(entries)) continue
+        for (var i = 0; i < entries.length; i++) {
+          var entry = entries[i]
+          if (!entry || !entry.id) continue
+          if (entry.id === "seedcm.system-fps-show-global") {
+            foundGlobal = entry
+            globalSection = section
+          }
+          if (entry.id === "seedcm.system-fps-show") {
+            foundFocus = entry
+            focusSection = section
+          }
+        }
+      }
+      if (foundGlobal) globalEntry = foundGlobal
+      if (foundFocus) focusEntry = foundFocus
+      if (globalSection) dockGlobal = globalSection
+      if (focusSection) dockFocus = focusSection
+    } catch (error) {
+    }
+  }
+
+  function copyEntry(entry, key, value) {
+    var copy = {}
+    for (var item in entry) copy[item] = entry[item]
+    copy[key] = value
+    return copy
+  }
+
+  function runBarSet(pluginId, key, value, asJson) {
+    if (!root.bar) return
+    var command = "omarchy bar set " + pluginId + " " + key + " " + String(value)
+      + (asJson ? " --json" : "")
+    root.bar.run(command)
+  }
+
+  function setFlag(section, key, value) {
+    if (section === "global") {
+      globalEntry = copyEntry(globalEntry, key, value)
+      runBarSet("seedcm.system-fps-show-global", key, String(value), true)
+    } else {
+      focusEntry = copyEntry(focusEntry, key, value)
+      runBarSet("seedcm.system-fps-show", key, String(value), true)
+    }
+  }
+
+  function setSharedNumber(key, value) {
+    globalEntry = copyEntry(globalEntry, key, value)
+    focusEntry = copyEntry(focusEntry, key, value)
+    runBarSet("seedcm.system-fps-show-global", key, String(value), true)
+    runBarSet("seedcm.system-fps-show", key, String(value), true)
+  }
+
+  function moveDock(pluginId, side) {
+    if (!root.bar) return
+    if (side === "left") {
+      root.bar.run("omarchy bar move " + pluginId + " --section left --after omarchy.workspaces")
+    } else {
+      root.bar.run("omarchy bar move " + pluginId + " --section right --index 0")
+    }
+    if (pluginId.indexOf("global") >= 0) dockGlobal = side
+    else dockFocus = side
+  }
+
+  function globalCpuText() {
     var value = isNum(cpu.system_percent) ? fmt(cpu.system_percent, 0) + "%" : "--"
     return "󰘚 " + value + tempSuffix(cpu.temperature_c)
   }
 
-  function gpuText() {
+  function globalGpuText() {
     var value = globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"
     return "󰟽 " + value + tempSuffix(globalGpuTemp)
   }
 
-  function diskText() {
+  function globalDiskText() {
     var rate = Number(disk.system_read_bps || 0) + Number(disk.system_write_bps || 0)
     var text = "󰋊 " + rateShort(rate)
     if (isNum(disk.busy_percent)) text += " " + fmt(disk.busy_percent, 0) + "%"
     return text + tempSuffix(disk.temperature_c)
   }
 
-  function memText() {
+  function globalMemText() {
     if (!isNum(mem.system_total_bytes)) return "󰍛 --"
     return "󰍛 " + bytesShort(mem.system_used_bytes) + "/" + bytesShort(mem.system_total_bytes)
   }
 
-  function netText() {
+  function globalNetText() {
     return "󰛳 ↓" + rateShort(net.rx_bps) + " ↑" + rateShort(net.tx_bps)
   }
 
-  function resText() {
+  function globalResText() {
     if (!disp) return "󰍹 --"
     return "󰍹 " + String(disp.width) + "×" + String(disp.height)
       + "@" + fmt(disp.refresh_hz, 0)
@@ -166,64 +281,441 @@ BarWidget {
     }
   }
 
-  function refresh() {
-    stateFile.reload()
+  function openInfo() {
+    infoOpen = true
+    settingsOpen = false
+  }
+
+  function openSettings() {
+    settingsOpen = true
+    infoOpen = false
+  }
+
+  function close() {
+    infoOpen = false
+    settingsOpen = false
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  ShellIpc {
+    target: "seedcm.system-fps-show-global"
+    function openInfo(): void { root.openInfo() }
+    function openSettings(): void { root.openSettings() }
+    function close(): void { root.close() }
+    function refresh(): void { stateFile.reload() }
+  }
+
   FileView {
-    id: stateFile
-    path: root.statePath
+    id: shellFile
+    path: root.shellPath
     watchChanges: true
     atomicWrites: true
     printErrors: false
-    onLoaded: root.applyState(text())
-    onLoadFailed: root.applyState("")
+    onLoaded: root.parseShell(text())
     onFileChanged: reload()
   }
 
+  FileView {
+    id: stateFile
+    path: root.statePath
+    watchChanges: false
+    printErrors: false
+    onLoaded: root.applyState(text())
+    onLoadFailed: root.applyState("")
+  }
+
   Timer {
-    interval: 1000
+    interval: root.refreshMs
     running: true
     repeat: true
     triggeredOnStart: true
     onTriggered: {
       root.clockNow = Date.now()
       stateFile.reload()
+      shellFile.reload()
     }
   }
 
   Row {
     id: metrics
     anchors.centerIn: parent
-    spacing: Style.space(6)
+    spacing: root.gapPx
 
-    BarMetric { text: root.cpuText(); warning: root.warnGlobalCpu; fixedWidth: Math.round(76 * root.metricScale); fontSize: Style.font.caption }
-    BarMetric { text: root.gpuText(); warning: root.warnGlobalGpu; fixedWidth: Math.round(76 * root.metricScale); fontSize: Style.font.caption }
-    BarMetric { text: root.diskText(); warning: root.warnGlobalDisk; fixedWidth: Math.round(132 * root.metricScale); fontSize: Style.font.caption }
-    BarMetric { text: root.memText(); warning: root.warnGlobalMem; fixedWidth: Math.round(102 * root.metricScale); fontSize: Style.font.caption }
-    BarMetric { text: root.netText(); warning: root.warnGlobalNet; fixedWidth: Math.round(127 * root.metricScale); fontSize: Style.font.caption }
-    BarMetric { text: root.resText(); fixedWidth: Math.round(110 * root.metricScale); fontSize: Style.font.caption }
+    BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
   }
 
   MouseArea {
     anchors.fill: parent
     hoverEnabled: true
-    acceptedButtons: Qt.RightButton
-    cursorShape: Qt.ArrowCursor
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    cursorShape: Qt.PointingHandCursor
     onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) root.refresh()
+      if (mouse.button === Qt.RightButton) root.openSettings()
+      else root.openInfo()
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
+  }
+
+  PopupCard {
+    id: infoCard
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.infoOpen
+    margin: Style.space(12)
+    contentWidth: infoCard.fittedContentWidth(Style.space(390))
+    contentHeight: infoCard.fittedContentHeight(infoColumn.implicitHeight)
+
+    Column {
+      id: infoColumn
+      width: parent.width
+      spacing: Style.space(7)
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("overview")
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+
+      InfoLine {
+        label: strings.t("cpu")
+        value: root.fmt(cpu.system_percent, 1) + "%  " + root.fmt(cpu.temperature_c, 0) + "°C"
+          + "  " + root.fmt(cpu.frequency_max_mhz, 0) + " MHz"
+      }
+      InfoLine {
+        label: strings.t("gpu")
+        value: root.fmt(root.globalGpuPercent, 1) + "%  " + root.fmt(root.globalGpuTemp, 0) + "°C"
+      }
+      InfoLine {
+        label: strings.t("disk")
+        value: "R " + root.rateShort(disk.system_read_bps) + "  W " + root.rateShort(disk.system_write_bps)
+          + "  " + root.fmt(disk.busy_percent, 0) + "%  " + root.fmt(disk.temperature_c, 0) + "°C"
+      }
+      InfoLine {
+        label: strings.t("memory")
+        value: root.bytesShort(mem.system_used_bytes) + " / " + root.bytesShort(mem.system_total_bytes)
+          + "  " + root.fmt(mem.system_percent, 0) + "%"
+      }
+      InfoLine {
+        label: strings.t("network")
+        value: "↓ " + root.rateShort(net.rx_bps) + "   ↑ " + root.rateShort(net.tx_bps)
+      }
+      InfoLine {
+        label: strings.t("resolution")
+        value: disp ? String(disp.width) + "×" + String(disp.height) + " @ " + root.fmt(disp.refresh_hz, 0) + " Hz" : "—"
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        width: parent.width
+        text: strings.t("closeHint")
+        color: Qt.darker(root.uiFg, 1.7)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.caption
+      }
+    }
+  }
+
+  PopupCard {
+    id: settingsCard
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.settingsOpen
+    margin: Style.space(12)
+    contentWidth: settingsCard.fittedContentWidth(Style.space(440))
+    contentHeight: settingsCard.fittedContentHeight(settingsColumn.implicitHeight)
+
+    Column {
+      id: settingsColumn
+      width: parent.width
+      spacing: Style.space(8)
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("settings")
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("globalRow")
+        color: Qt.darker(root.uiFg, 1.4)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+
+      Column {
+        width: parent.width
+        spacing: Style.space(1)
+
+        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showCpu; onToggled: root.setFlag("global", "showCpu", !root.showCpu) }
+        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showGpu; onToggled: root.setFlag("global", "showGpu", !root.showGpu) }
+        CheckRow { width: parent.width; label: strings.t("showDisk"); checked: root.showDisk; onToggled: root.setFlag("global", "showDisk", !root.showDisk) }
+        CheckRow { width: parent.width; label: strings.t("showMem"); checked: root.showMem; onToggled: root.setFlag("global", "showMem", !root.showMem) }
+        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showNet; onToggled: root.setFlag("global", "showNet", !root.showNet) }
+        CheckRow { width: parent.width; label: strings.t("showRes"); checked: root.showRes; onToggled: root.setFlag("global", "showRes", !root.showRes) }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: strings.t("focusRow")
+        color: Qt.darker(root.uiFg, 1.4)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+
+      Column {
+        width: parent.width
+        spacing: Style.space(1)
+
+        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showFocusFlag("showCpu"); onToggled: root.setFlag("focus", "showCpu", !root.showFocusFlag("showCpu")) }
+        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showFocusFlag("showGpu"); onToggled: root.setFlag("focus", "showGpu", !root.showFocusFlag("showGpu")) }
+        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showFocusFlag("showNet"); onToggled: root.setFlag("focus", "showNet", !root.showFocusFlag("showNet")) }
+        CheckRow { width: parent.width; label: strings.t("showFps"); checked: root.showFocusFlag("showFps"); onToggled: root.setFlag("focus", "showFps", !root.showFocusFlag("showFps")) }
+      }
+
+      Stepper {
+        label: strings.t("gap")
+        value: String(Math.round(root.gapPx))
+        onDecrease: root.setSharedNumber("gap", Math.max(0, Math.round(root.gapPx) - 2))
+        onIncrease: root.setSharedNumber("gap", Math.min(24, Math.round(root.gapPx) + 2))
+      }
+
+      Stepper {
+        label: strings.t("fontSize")
+        value: String(root.metricFont)
+        onDecrease: root.setSharedNumber("fontSize", Math.max(9, root.metricFont - 1))
+        onIncrease: root.setSharedNumber("fontSize", Math.min(16, root.metricFont + 1))
+      }
+
+      Stepper {
+        label: strings.t("refresh")
+        value: String(root.refreshMs) + " ms"
+        onDecrease: root.setSharedNumber("refreshMs", root.previousRefresh(root.refreshMs))
+        onIncrease: root.setSharedNumber("refreshMs", root.nextRefresh(root.refreshMs))
+      }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(6)
+
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("dock")
+          color: Qt.darker(root.uiFg, 1.4)
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
+          width: Style.space(64)
+        }
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("globalRow")
+          color: root.uiFg
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
+        }
+        Button {
+          text: strings.t("left")
+          selected: root.dockGlobal === "left"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.moveDock("seedcm.system-fps-show-global", "left")
+        }
+        Button {
+          text: strings.t("right")
+          selected: root.dockGlobal === "right"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.moveDock("seedcm.system-fps-show-global", "right")
+        }
+      }
+
+      Row {
+        width: parent.width
+        spacing: Style.space(6)
+
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("dock")
+          color: Qt.darker(root.uiFg, 1.4)
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
+          width: Style.space(64)
+        }
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("focusRow")
+          color: root.uiFg
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
+        }
+        Button {
+          text: strings.t("left")
+          selected: root.dockFocus === "left"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.moveDock("seedcm.system-fps-show", "left")
+        }
+        Button {
+          text: strings.t("right")
+          selected: root.dockFocus === "right"
+          foreground: root.uiFg
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(3)
+          onClicked: root.moveDock("seedcm.system-fps-show", "right")
+        }
+      }
+    }
+  }
+
+  function showFocusFlag(key) {
+    return showFlag(focusEntry, key)
+  }
+
+  function nextRefresh(value) {
+    var values = [250, 500, 1000, 2000, 5000, 10000]
+    for (var i = 0; i < values.length; i++) if (values[i] > value) return values[i]
+    return values[values.length - 1]
+  }
+
+  function previousRefresh(value) {
+    var values = [250, 500, 1000, 2000, 5000, 10000]
+    for (var i = values.length - 1; i >= 0; i--) if (values[i] < value) return values[i]
+    return values[0]
+  }
+
+  component InfoLine: Row {
+    id: info
+    property string label: ""
+    property string value: ""
+    width: parent ? parent.width : 0
+    height: Style.space(22)
+    spacing: Style.space(8)
+
+    Text {
+      textFormat: Text.PlainText
+      width: Style.space(68)
+      text: info.label
+      color: Qt.darker(root.uiFg, 1.5)
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
+    Text {
+      textFormat: Text.PlainText
+      width: parent.width - Style.space(68) - Style.space(8)
+      text: info.value
+      color: root.uiFg
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
+  }
+
+  component Stepper: Row {
+    id: step
+    property string label: ""
+    property string value: ""
+    signal decrease()
+    signal increase()
+    width: parent ? parent.width : 0
+    spacing: Style.space(6)
+
+    Text {
+      textFormat: Text.PlainText
+      width: Style.space(82)
+      text: step.label
+      color: Qt.darker(root.uiFg, 1.4)
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+    }
+    Button {
+      text: "−"
+      foreground: root.uiFg
+      fontSize: Style.font.bodySmall
+      horizontalPadding: Style.space(8)
+      verticalPadding: Style.space(2)
+      onClicked: step.decrease()
+    }
+    Text {
+      textFormat: Text.PlainText
+      width: Style.space(70)
+      text: step.value
+      horizontalAlignment: Text.AlignHCenter
+      color: root.uiFg
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+    }
+    Button {
+      text: "+"
+      foreground: root.uiFg
+      fontSize: Style.font.bodySmall
+      horizontalPadding: Style.space(8)
+      verticalPadding: Style.space(2)
+      onClicked: step.increase()
+    }
+  }
+
+  component CheckRow: Item {
+    id: check
+    property string label: ""
+    property bool checked: false
+    signal toggled()
+    width: 200
+    height: Style.space(22)
+
+    Text {
+      textFormat: Text.PlainText
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.width - Style.space(44)
+      text: check.label
+      color: root.uiFg
+      font.family: root.uiFont
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
+    ToggleSwitch {
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      checked: check.checked
+      interactive: false
+    }
+    MouseArea {
+      anchors.fill: parent
+      cursorShape: Qt.PointingHandCursor
+      onClicked: check.toggled()
+    }
   }
 
   component BarMetric: Rectangle {
     id: metric
     property string text: ""
     property bool warning: false
-    property real fontSize: Style.font.caption
+    property real fontSize: Style.font.body
     property color foreground: root.uiFg
     property int fixedWidth: 0
     implicitWidth: fixedWidth > 0 ? fixedWidth : label.implicitWidth

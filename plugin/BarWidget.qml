@@ -117,11 +117,25 @@ BarWidget {
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
-  readonly property bool largeBar: barSize >= 30
-  readonly property real metricScale: largeBar ? Math.max(1.18, barSize / 26) : 1.0
-  readonly property int topRowHeight: largeBar ? 15 : 13
-  readonly property int focusRowHeight: largeBar ? 14 : 12
-  readonly property int metricHeight: largeBar ? 14 : 12
+  readonly property bool showCpu: settingBool("showCpu")
+  readonly property bool showGpu: settingBool("showGpu")
+  readonly property bool showNet: settingBool("showNet")
+  readonly property bool showFps: settingBool("showFps")
+  readonly property real currentFont: {
+    var raw = Number(root.setting("fontSize", 0))
+    return Math.max(9, Math.min(16, raw > 0 ? raw : Style.font.body))
+  }
+  readonly property real fontScale: currentFont / 14
+  readonly property int metricFont: Math.round(currentFont)
+  readonly property int focusRowHeight: Math.max(12, Math.min(barSize - 2, Math.round(currentFont * 1.3)))
+  readonly property int metricHeight: focusRowHeight
+  readonly property real gapPx: Math.max(0, Math.min(24, Number(root.setting("gap", 6)) || 0))
+  readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(Number(root.setting("refreshMs", 1000)) || 1000)))
+
+  function settingBool(key) {
+    var value = root.setting(key, true)
+    return value !== false && String(value) !== "false"
+  }
 
   implicitWidth: barContent.width + Style.space(14)
   implicitHeight: barSize
@@ -492,26 +506,24 @@ BarWidget {
   ShellIpc {
     target: "seedcm.system-fps-show"
 
-    function toggle(): void { root.popupOpen = !root.popupOpen }
-    function open(): void { root.popupOpen = true }
-    function close(): void { root.popupOpen = false }
+    function toggle(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo") }
+    function open(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo") }
+    function close(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global close") }
     function refresh(): void { root.refresh() }
   }
 
   FileView {
     id: stateFile
     path: root.statePath
-    watchChanges: true
-    atomicWrites: true
+    watchChanges: false
     printErrors: false
     onLoaded: root.applyState(text())
     onLoadFailed: root.applyState("")
-    onFileChanged: reload()
   }
 
   Timer {
     id: stateTimer
-    interval: 1000
+    interval: root.refreshMs
     running: true
     repeat: true
     triggeredOnStart: true
@@ -552,8 +564,11 @@ BarWidget {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
     onClicked: function(mouse) {
-      if (mouse.button === Qt.LeftButton) root.popupOpen = !root.popupOpen
-      else if (mouse.button === Qt.RightButton) root.refresh()
+      if (!root.bar) return
+      if (mouse.button === Qt.LeftButton)
+        root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo")
+      else if (mouse.button === Qt.RightButton)
+        root.bar.run("omarchy-shell seedcm.system-fps-show-global openSettings")
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
@@ -874,33 +889,37 @@ BarWidget {
       id: focusLine
       y: 0
       height: root.focusRowHeight
-      spacing: Style.space(6)
+      spacing: root.gapPx
 
       BarMetric {
         text: root.focusCpuText()
         warning: root.warnFocusCpu
-        fixedWidth: Math.round(110 * root.metricScale)
-        fontSize: Math.max(8, Style.font.caption - 1)
+        visible: root.showCpu
+        fixedWidth: root.showCpu ? Math.round(120 * root.fontScale) : 0
+        fontSize: root.metricFont
       }
       BarMetric {
         text: root.focusGpuText()
         warning: root.warnFocusGpu
-        fixedWidth: Math.round(110 * root.metricScale)
-        fontSize: Math.max(8, Style.font.caption - 1)
+        visible: root.showGpu
+        fixedWidth: root.showGpu ? Math.round(120 * root.fontScale) : 0
+        fontSize: root.metricFont
       }
       BarMetric {
         text: root.focusNetText()
         warning: root.warnFocusNet
-        fixedWidth: Math.round(150 * root.metricScale)
-        fontSize: Math.max(8, Style.font.caption - 1)
+        visible: root.showNet
+        fixedWidth: root.showNet ? Math.round(180 * root.fontScale) : 0
+        fontSize: root.metricFont
       }
       BarMetric {
         text: root.focusFpsText()
         warning: root.warnFocusFps
         foreground: Commons.Color.accent
         bold: true
-        fixedWidth: Math.round(65 * root.metricScale)
-        fontSize: Math.max(8, Style.font.caption - 1)
+        visible: root.showFps
+        fixedWidth: root.showFps ? Math.round(75 * root.fontScale) : 0
+        fontSize: root.metricFont
       }
     }
   }
