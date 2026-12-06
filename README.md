@@ -103,16 +103,16 @@ omarchy-shell seedcm.system-fps-show close
 
 - **整机行显示项**：CPU、GPU、硬盘、内存、网络、分辨率，可逐项勾选。
 - **焦点行显示项**：CPU、GPU、网络、FPS，可逐项勾选；全屏 HUD 的 FPS 始终保留。
-- **间距**：0–24 px，两个行共用。
-- **字体大小**：9–16 px；不设置时默认跟随菜单栏字体（当前 `Style.font.body`，14 px）。
-- **界面刷新**：250–10000 ms；控制插件读取 `state.json` 的频率，守护进程仍按 500 ms 采样。
+- **两行独立设置**：左行/右行分别设置显示项、间距、字号和界面刷新；标题按当前停靠位置显示为“左行 · 焦点行”或“右行 · 整机行”。
+- **间距 / 字号 / 界面刷新**：每行独立保存；字号不设置时跟随栏字体（当前 `Style.font.body`，14 px）；界面刷新只控制插件读取 `state.json` 的频率，守护进程仍 500 ms 采样。
 - **停靠**：整机行和焦点行可以分别停靠到左侧 workspaces 之后或右侧 section 开头。
 
-设置写入 `~/.config/omarchy/shell.json` 对应插件条目并热加载；也可以命令行设置，例如：
+每行设置写入 `~/.config/omarchy/shell.json` 中各自的插件条目并热加载；也可以命令行分别设置，例如：
 
 ```bash
 omarchy bar set seedcm.system-fps-show fontSize 14 --json
 omarchy bar set seedcm.system-fps-show gap 6 --json
+omarchy bar set seedcm.system-fps-show-global fontSize 12 --json
 omarchy bar set seedcm.system-fps-show-global showMem false --json
 ```
 

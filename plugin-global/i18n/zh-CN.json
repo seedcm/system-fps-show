@@ -23,5 +23,7 @@
   "dock": "停靠",
   "left": "左",
   "right": "右",
-  "closeHint": "点击空白处关闭"
+  "closeHint": "点击空白处关闭",
+  "leftRow": "左行",
+  "rightRow": "右行"
 }

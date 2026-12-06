@@ -72,14 +72,14 @@ BarWidget {
 
   readonly property real baseFont: Style.font.body
   readonly property real currentFont: {
-    var value = sharedNumber("fontSize", baseFont)
+    var value = entryNumber(globalEntry, "fontSize", 0)
     return Math.max(9, Math.min(16, value > 0 ? value : baseFont))
   }
   readonly property real fontScale: currentFont / 14
   readonly property int metricFont: Math.round(currentFont)
   readonly property int metricHeight: Math.max(12, Math.min(barSize - 2, Math.round(currentFont * 1.3)))
-  readonly property real gapPx: Math.max(0, Math.min(24, sharedNumber("gap", 6)))
-  readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(sharedNumber("refreshMs", 1000))))
+  readonly property real gapPx: Math.max(0, Math.min(24, entryNumber(globalEntry, "gap", 6)))
+  readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(entryNumber(globalEntry, "refreshMs", 1000))))
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
@@ -200,6 +200,41 @@ BarWidget {
     focusEntry = copyEntry(focusEntry, key, value)
     runBarSet("seedcm.system-fps-show-global", key, String(value), true)
     runBarSet("seedcm.system-fps-show", key, String(value), true)
+  }
+
+  function rowNumber(section, key, fallback) {
+    var entry = section === "global" ? globalEntry : focusEntry
+    return entryNumber(entry, key, fallback)
+  }
+
+  function rowFont(section) {
+    var value = rowNumber(section, "fontSize", 0)
+    return Math.round(Math.max(9, Math.min(16, value > 0 ? value : baseFont)))
+  }
+
+  function rowGap(section) {
+    return Math.max(0, Math.min(24, Math.round(rowNumber(section, "gap", 6))))
+  }
+
+  function rowRefresh(section) {
+    return Math.max(250, Math.min(10000, Math.round(rowNumber(section, "refreshMs", 1000))))
+  }
+
+  function setRowNumber(section, key, value) {
+    if (section === "global") {
+      globalEntry = copyEntry(globalEntry, key, value)
+      runBarSet("seedcm.system-fps-show-global", key, String(value), true)
+    } else {
+      focusEntry = copyEntry(focusEntry, key, value)
+      runBarSet("seedcm.system-fps-show", key, String(value), true)
+    }
+  }
+
+  function rowTitle(section) {
+    var onLeft = section === "global" ? dockGlobal === "left" : dockFocus === "left"
+    var side = onLeft ? strings.t("leftRow") : strings.t("rightRow")
+    var role = section === "global" ? strings.t("globalRow") : strings.t("focusRow")
+    return side + " · " + role
   }
 
   function moveDock(pluginId, side) {
@@ -452,29 +487,8 @@ BarWidget {
 
       Text {
         textFormat: Text.PlainText
-        text: strings.t("globalRow")
-        color: Qt.darker(root.uiFg, 1.4)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-        font.bold: true
-      }
-
-      Column {
-        width: parent.width
-        spacing: Style.space(1)
-
-        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showCpu; onToggled: root.setFlag("global", "showCpu", !root.showCpu) }
-        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showGpu; onToggled: root.setFlag("global", "showGpu", !root.showGpu) }
-        CheckRow { width: parent.width; label: strings.t("showDisk"); checked: root.showDisk; onToggled: root.setFlag("global", "showDisk", !root.showDisk) }
-        CheckRow { width: parent.width; label: strings.t("showMem"); checked: root.showMem; onToggled: root.setFlag("global", "showMem", !root.showMem) }
-        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showNet; onToggled: root.setFlag("global", "showNet", !root.showNet) }
-        CheckRow { width: parent.width; label: strings.t("showRes"); checked: root.showRes; onToggled: root.setFlag("global", "showRes", !root.showRes) }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("focusRow")
-        color: Qt.darker(root.uiFg, 1.4)
+        text: root.rowTitle("focus")
+        color: root.uiFg
         font.family: root.uiFont
         font.pixelSize: Style.font.bodySmall
         font.bold: true
@@ -492,23 +506,65 @@ BarWidget {
 
       Stepper {
         label: strings.t("gap")
-        value: String(Math.round(root.gapPx))
-        onDecrease: root.setSharedNumber("gap", Math.max(0, Math.round(root.gapPx) - 2))
-        onIncrease: root.setSharedNumber("gap", Math.min(24, Math.round(root.gapPx) + 2))
+        value: String(root.rowGap("focus"))
+        onDecrease: root.setRowNumber("focus", "gap", Math.max(0, root.rowGap("focus") - 2))
+        onIncrease: root.setRowNumber("focus", "gap", Math.min(24, root.rowGap("focus") + 2))
       }
 
       Stepper {
         label: strings.t("fontSize")
-        value: String(root.metricFont)
-        onDecrease: root.setSharedNumber("fontSize", Math.max(9, root.metricFont - 1))
-        onIncrease: root.setSharedNumber("fontSize", Math.min(16, root.metricFont + 1))
+        value: String(root.rowFont("focus"))
+        onDecrease: root.setRowNumber("focus", "fontSize", Math.max(9, root.rowFont("focus") - 1))
+        onIncrease: root.setRowNumber("focus", "fontSize", Math.min(16, root.rowFont("focus") + 1))
       }
 
       Stepper {
         label: strings.t("refresh")
-        value: String(root.refreshMs) + " ms"
-        onDecrease: root.setSharedNumber("refreshMs", root.previousRefresh(root.refreshMs))
-        onIncrease: root.setSharedNumber("refreshMs", root.nextRefresh(root.refreshMs))
+        value: String(root.rowRefresh("focus")) + " ms"
+        onDecrease: root.setRowNumber("focus", "refreshMs", root.previousRefresh(root.rowRefresh("focus")))
+        onIncrease: root.setRowNumber("focus", "refreshMs", root.nextRefresh(root.rowRefresh("focus")))
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: root.rowTitle("global")
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+
+      Column {
+        width: parent.width
+        spacing: Style.space(1)
+
+        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showCpu; onToggled: root.setFlag("global", "showCpu", !root.showCpu) }
+        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showGpu; onToggled: root.setFlag("global", "showGpu", !root.showGpu) }
+        CheckRow { width: parent.width; label: strings.t("showDisk"); checked: root.showDisk; onToggled: root.setFlag("global", "showDisk", !root.showDisk) }
+        CheckRow { width: parent.width; label: strings.t("showMem"); checked: root.showMem; onToggled: root.setFlag("global", "showMem", !root.showMem) }
+        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showNet; onToggled: root.setFlag("global", "showNet", !root.showNet) }
+        CheckRow { width: parent.width; label: strings.t("showRes"); checked: root.showRes; onToggled: root.setFlag("global", "showRes", !root.showRes) }
+      }
+
+      Stepper {
+        label: strings.t("gap")
+        value: String(root.rowGap("global"))
+        onDecrease: root.setRowNumber("global", "gap", Math.max(0, root.rowGap("global") - 2))
+        onIncrease: root.setRowNumber("global", "gap", Math.min(24, root.rowGap("global") + 2))
+      }
+
+      Stepper {
+        label: strings.t("fontSize")
+        value: String(root.rowFont("global"))
+        onDecrease: root.setRowNumber("global", "fontSize", Math.max(9, root.rowFont("global") - 1))
+        onIncrease: root.setRowNumber("global", "fontSize", Math.min(16, root.rowFont("global") + 1))
+      }
+
+      Stepper {
+        label: strings.t("refresh")
+        value: String(root.rowRefresh("global")) + " ms"
+        onDecrease: root.setRowNumber("global", "refreshMs", root.previousRefresh(root.rowRefresh("global")))
+        onIncrease: root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global")))
       }
 
       Row {

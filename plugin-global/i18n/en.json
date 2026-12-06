@@ -23,5 +23,7 @@
   "dock": "Dock",
   "left": "Left",
   "right": "Right",
-  "closeHint": "Click outside to close"
+  "closeHint": "Click outside to close",
+  "leftRow": "Left row",
+  "rightRow": "Right row"
 }

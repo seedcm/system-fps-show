@@ -104,16 +104,16 @@ Right-click the global or focus row to open the shared settings menu:
 
 - **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
 - **Focus row items**: CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
-- **Gap**: 0–24 px, applied to both rows.
-- **Font size**: 9–16 px; when unset, follows the bar font (`Style.font.body`, currently 14 px).
-- **UI refresh**: 250–10000 ms; controls how often the plugin reads `state.json`. The daemon still samples at 500 ms.
+- **Two independent rows**: left and right rows each have their own item visibility, gap, font size and UI refresh; the header follows the current dock as “Left row · Focus row” or “Right row · Global row”.
+- **Gap / font / UI refresh**: stored per row; when font size is unset it follows the bar font (`Style.font.body`, currently 14 px); UI refresh only controls how often the plugin reads `state.json`, while the daemon still samples at 500 ms.
 - **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.
 
-Settings are stored in each plugin entry in `~/.config/omarchy/shell.json` and hot-reload. They can also be set from the CLI:
+Each row stores its settings in its own plugin entry in `~/.config/omarchy/shell.json` and hot-reloads. They can be set independently from the CLI:
 
 ```bash
 omarchy bar set seedcm.system-fps-show fontSize 14 --json
 omarchy bar set seedcm.system-fps-show gap 6 --json
+omarchy bar set seedcm.system-fps-show-global fontSize 12 --json
 omarchy bar set seedcm.system-fps-show-global showMem false --json
 ```
 
