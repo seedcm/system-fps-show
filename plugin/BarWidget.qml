@@ -114,6 +114,11 @@ BarWidget {
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
+  readonly property bool largeBar: barSize >= 30
+  readonly property real metricScale: largeBar ? Math.max(1.18, barSize / 26) : 1.0
+  readonly property int topRowHeight: largeBar ? 15 : 13
+  readonly property int focusRowHeight: largeBar ? 14 : 12
+  readonly property int metricHeight: largeBar ? 14 : 12
 
   implicitWidth: barContent.width + Style.space(14)
   implicitHeight: barSize
@@ -865,43 +870,44 @@ BarWidget {
     id: stack
     property bool showFocus: true
     width: Math.max(topLine.implicitWidth, showFocus ? focusLine.implicitWidth : 0)
-    height: showFocus ? 25 : 13
+    height: showFocus ? root.topRowHeight + root.focusRowHeight : root.topRowHeight
 
     Row {
       id: topLine
       y: 0
-      height: 13
+      height: root.topRowHeight
       spacing: Style.space(6)
 
-      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; fontSize: Style.font.caption }
-      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; fontSize: Style.font.caption }
-      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; fontSize: Style.font.caption }
-      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; fontSize: Style.font.caption }
-      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; fontSize: Style.font.caption }
-      BarMetric { text: root.globalResText(); fontSize: Style.font.caption }
+      BarMetric { text: root.globalCpuText(); warning: root.warnGlobalCpu; fixedWidth: Math.round(84 * root.metricScale); fontSize: Style.font.caption }
+      BarMetric { text: root.globalGpuText(); warning: root.warnGlobalGpu; fixedWidth: Math.round(84 * root.metricScale); fontSize: Style.font.caption }
+      BarMetric { text: root.globalDiskText(); warning: root.warnGlobalDisk; fixedWidth: Math.round(140 * root.metricScale); fontSize: Style.font.caption }
+      BarMetric { text: root.globalMemText(); warning: root.warnGlobalMem; fixedWidth: Math.round(112 * root.metricScale); fontSize: Style.font.caption }
+      BarMetric { text: root.globalNetText(); warning: root.warnGlobalNet; fixedWidth: Math.round(140 * root.metricScale); fontSize: Style.font.caption }
+      BarMetric { text: root.globalResText(); fixedWidth: Math.round(120 * root.metricScale); fontSize: Style.font.caption }
     }
 
     Row {
       id: focusLine
       visible: stack.showFocus
-      y: 13
-      height: 12
+      y: root.topRowHeight
+      height: root.focusRowHeight
       spacing: Style.space(6)
 
-      BarMetric { text: root.focusNameText(); bold: true; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusDiskText(); warning: root.warnFocusDisk; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusMemText(); warning: root.warnFocusMem; fontSize: Math.max(8, Style.font.caption - 1) }
-      BarMetric { text: root.focusNetText(); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusNameText(); fixedWidth: Math.round(156 * root.metricScale); bold: true; fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusCpuText(); warning: root.warnFocusCpu; fixedWidth: Math.round(64 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusGpuText(); warning: root.warnFocusGpu; fixedWidth: Math.round(92 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusDiskText(); warning: root.warnFocusDisk; fixedWidth: Math.round(86 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusMemText(); warning: root.warnFocusMem; fixedWidth: Math.round(72 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusNetText(); fixedWidth: Math.round(52 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
+      BarMetric { text: root.focusResText(); fixedWidth: Math.round(100 * root.metricScale); fontSize: Math.max(8, Style.font.caption - 1) }
       BarMetric {
         text: root.focusFpsText()
         warning: root.warnFocusFps
         foreground: Commons.Color.accent
         bold: true
+        fixedWidth: Math.round(56 * root.metricScale)
         fontSize: Math.max(8, Style.font.caption - 1)
       }
-      BarMetric { text: root.focusResText(); fontSize: Math.max(8, Style.font.caption - 1) }
     }
   }
 
@@ -912,10 +918,11 @@ BarWidget {
     property bool bold: false
     property real fontSize: Style.font.caption
     property color foreground: root.uiFg
-    implicitWidth: label.implicitWidth + (warning ? Style.space(4) : 0)
-    implicitHeight: 12
+    property int fixedWidth: 0
+    implicitWidth: fixedWidth > 0 ? fixedWidth : label.implicitWidth + (warning ? Style.space(4) : 0)
+    implicitHeight: root.metricHeight
     width: implicitWidth
-    height: 12
+    height: root.metricHeight
     radius: Style.space(2)
     color: warning ? "#f2c94c" : "transparent"
 

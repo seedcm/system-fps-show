@@ -2,13 +2,15 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-在 Omarchy 顶栏右侧显示两行实时信息：**上面一行是整机状态，下面一行是当前焦点窗口/进程的状态**。包含 CPU、GPU、内存、硬盘、网络、温度、FPS 和分辨率；全屏应用之上也会显示一份右上角叠加条。
+在 Omarchy 顶栏左侧显示两行实时信息：**上面一行是整机状态，下面一行是当前焦点窗口/进程的状态**。包含 CPU、GPU、内存、硬盘、网络、温度、FPS 和分辨率；全屏应用之上也会显示一份右上角叠加条。
 
 ![顶栏与详情弹窗](docs/screenshot.png)
 
 ## 特性
 
 - **两行分工**：上行只显示全局数据，下行只显示焦点窗口对应进程的数据，不混在一起。
+- **固定列宽 + 左侧布局**：每个指标有固定像素宽度，数值变化不会让整行左右跳动；组件放在顶栏左侧 workspaces 之后，空间更充足。
+- **焦点 FPS 后置**：下行最后一项固定是焦点窗口/进程的实时 FPS，不会因为分辨率或名称变长而挤掉。
 - **焦点窗口级 FPS**：OpenGL / Vulkan 探针统计真实呈现帧数，游戏（含 Steam / Proton 下的 Vulkan 游戏）也能拿到。
 - **进程树聚合**：焦点窗口的进程、Wine/Proton 子进程、启动器的 CPU / 内存 / 硬盘 IO 合并统计。
 - **处理器**：整机 CPU、封装温度；焦点进程 CPU、线程数、负载。
@@ -19,7 +21,7 @@
 - **温度**：CPU 封装、GPU、硬盘温度显示在整机行；温度是设备级读数，不是某个进程的份额。
 - **全屏叠加**：全屏窗口盖住顶栏时，在右上角显示独立的 Overlay 信息条，不占栏位、不抢输入。
 - **黄色告警**：CPU / GPU / 内存 / 温度 / 磁盘 / 网络 / 低 FPS 超过阈值时，对应数值块背景变黄。
-- **低开销**：后台守护进程直接读 `/proc`、DRM fdinfo、hwmon 和 Hyprland IPC，不轮询 shell 命令。
+- **低开销**：后台守护进程直接读 `/proc`、DRM fdinfo、hwmon 和 Hyprland IPC，不轮询 shell 命令；全局 GPU 只周期性发现新进程，温度 1 秒缓存，实测约 1% 单核占用。
 
 ## 安装
 
@@ -43,7 +45,7 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 2. 把守护进程装到 `~/.local/lib/system-fps-show`；
 3. 安装 `fps-show`、`fps-launch` 命令；
 4. 安装并启动 `system-fps-show.service`（systemd 用户服务，登录自启）；
-5. 安装 `seedcm.system-fps-show` 插件，放在**天气与托盘之间**（右侧 section 第一位，托盘之前）。
+5. 安装 `seedcm.system-fps-show` 插件，放在**顶栏左侧 workspaces 之后**（左侧空间更充足）。
 
 可选参数：
 
@@ -66,15 +68,15 @@ fps-show status
 
 ### 顶栏
 
-固定两行，位置在天气与托盘之间：
+固定两行，位置在顶栏左侧、workspaces 之后：
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
-󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰓅 118  󰍹 3072×1920
+󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰍹 3072×1920  󰓅 118
 ```
 
 - **上行（整机）**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络、分辨率/刷新率。
-- **下行（焦点窗口/进程）**：进程名 + PID、该进程 CPU、GPU（有进程级显存时附带）、磁盘读写、内存、FPS、窗口分辨率。
+- **下行（焦点窗口/进程）**：进程名 + PID、该进程 CPU、GPU（有进程级显存时附带）、磁盘读写、内存、窗口分辨率，最后是该窗口的实时 FPS。各列固定宽度，数值不会因长度变化而左右跳动。
 - 左键：打开详情弹窗；右键：立即刷新状态。
 
 命令行开关弹窗：
@@ -231,8 +233,8 @@ fps-show doctor
 journalctl --user -u system-fps-show -f
 ```
 
-- **栏上没有插件**：`omarchy bar put seedcm.system-fps-show --section right --index 0`。
-- **仍显示在旧位置**：`omarchy bar move seedcm.system-fps-show --section right --index 0`。
+- **栏上没有插件**：`omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`。
+- **仍显示在旧位置**：`omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`。
 - **显示“后台服务未运行”**：`systemctl --user start system-fps-show`。
 - **FPS 一直是 `--`**：
   1. 确认游戏通过 `fps-launch %command%` 启动；

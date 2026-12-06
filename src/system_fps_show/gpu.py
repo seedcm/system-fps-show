@@ -227,36 +227,58 @@ class FdInfoSampler:
 class SystemGpuSampler(threading.Thread):
     """Approximate whole-GPU utilisation for drivers without a global counter.
 
-    It walks every process's DRM fdinfo once per interval and sums the
-    per-context engine busy time. Contexts can overlap on one engine, so the
-    result is clamped at 100% and is an estimate, not a hardware counter.
+    It sums the per-context engine busy time from DRM fdinfo. Contexts can
+    overlap on one engine, so the result is clamped at 100% and is an
+    estimate, not a hardware counter.
+
+    A full /proc walk is expensive; it happens every few seconds. Between
+    walks only PIDs already known to hold DRM fds (plus focused PIDs hinted by
+    the collector) are sampled, which keeps the bar responsive at low cost.
     """
+
+    FULL_SCAN_NS = 10_000_000_000
 
     def __init__(self, interval: float = 3.0) -> None:
         super().__init__(name="system-gpu-sampler", daemon=True)
         self.interval = interval
         self._stop = threading.Event()
         self._lock = threading.Lock()
+        self._hint_lock = threading.Lock()
         self._previous: dict[tuple[int, str], tuple[int, str, dict[str, int]]] = {}
+        self._known: set[int] = set()
+        self._hint: set[int] = set()
+        self._last_full = 0
         self._values: dict[str, float] = {}
+
+    def hint(self, pids: Iterable[int]) -> None:
+        with self._hint_lock:
+            self._hint.update(pids)
 
     def _scan(self) -> None:
         now = time.monotonic_ns()
+        full_scan = now - self._last_full >= self.FULL_SCAN_NS
+        if full_scan:
+            self._last_full = now
+            try:
+                pids = {int(entry.name) for entry in os.scandir("/proc") if entry.name.isdigit()}
+            except OSError:
+                return
+        else:
+            with self._hint_lock:
+                hinted = set(self._hint)
+                self._hint.clear()
+            pids = {pid for pid in self._known if os.path.isdir(f"/proc/{pid}")} | hinted
+
         current: dict[tuple[int, str], tuple[int, str, dict[str, int]]] = {}
         totals: dict[str, float] = defaultdict(float)
-        try:
-            entries = list(os.scandir("/proc"))
-        except OSError:
-            return
-        for entry in entries:
-            if not entry.name.isdigit():
-                continue
-            pid = int(entry.name)
+        discovered: set[int] = set()
+        for pid in pids:
             fd_dir = f"/proc/{pid}/fd"
             try:
                 fds = os.listdir(fd_dir)
             except OSError:
                 continue
+            has_drm = False
             for fd in fds:
                 try:
                     target = os.readlink(os.path.join(fd_dir, fd))
@@ -264,6 +286,7 @@ class SystemGpuSampler(threading.Thread):
                     continue
                 if not target.startswith("/dev/dri/"):
                     continue
+                has_drm = True
                 parsed = _parse_fdinfo(f"/proc/{pid}/fdinfo/{fd}")
                 if parsed is None:
                     continue
@@ -278,7 +301,17 @@ class SystemGpuSampler(threading.Thread):
                             util = max(util, delta / 1e9 / elapsed * 100.0)
                         totals[pdev] += util
                 current[(pid, fd)] = (now, pdev, engines)
-        self._previous = current
+            if has_drm:
+                discovered.add(pid)
+
+        if full_scan:
+            self._known = discovered
+            self._previous = current
+        else:
+            self._known.update(discovered)
+            self._previous.update(current)
+        self._known = {pid for pid in self._known if os.path.isdir(f"/proc/{pid}")}
+
         values = {pdev: round(clamp(value, 0.0, 100.0), 1) for pdev, value in totals.items()}
         with self._lock:
             self._values = values
@@ -300,7 +333,7 @@ class SystemGpuSampler(threading.Thread):
 
 
 class NvidiaSampler(threading.Thread):
-    def __init__(self, interval: float = 2.0) -> None:
+    def __init__(self, interval: float = 3.0) -> None:
         super().__init__(name="nvidia-sampler", daemon=True)
         self.interval = interval
         self._stop = threading.Event()
@@ -425,6 +458,7 @@ class GpuReader:
         display_monitor: str,
     ) -> dict[str, Any]:
         pids = list(pids)
+        self.system_sampler.hint(pids)
         fd_samples, per_pdev = self.fd_sampler.sample(pids, now_ns)
         nvidia = self.nvidia.snapshot() if self.nvidia is not None else None
         nv_processes: dict[int, float] = nvidia.get("processes", {}) if nvidia else {}

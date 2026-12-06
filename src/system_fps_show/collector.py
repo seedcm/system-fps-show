@@ -84,6 +84,10 @@ class Collector:
         self.process_io = procfs.ProcessIoMeter()
         self._process_rates = (0.0, 0.0)
         self._last_tick_ns: int | None = None
+        self._thermal_at = 0
+        self._thermal_cpu = None
+        self._thermal_frequency: dict[str, object] = {}
+        self._thermal_disks: list[dict[str, object]] = []
         self._last_error = ""
 
     def close(self) -> None:
@@ -127,15 +131,17 @@ class Collector:
         system_cpu = self.system_cpu.sample(now_ns)
         memory = procfs.memory()
 
-        cpu_temperature = None
-        cpu_frequency: dict[str, object] = {}
-        disk_temperatures: list[dict[str, object]] = []
-        try:
-            cpu_temperature = thermal.cpu_temperature()
-            cpu_frequency = thermal.cpu_frequency()
-            disk_temperatures = thermal.disk_temperatures()
-        except Exception as error:  # noqa: BLE001 - sensors are optional
-            errors.append(f"thermal: {error}")
+        if not self._thermal_at or now_ns - self._thermal_at >= 1_000_000_000:
+            try:
+                self._thermal_cpu = thermal.cpu_temperature()
+                self._thermal_frequency = thermal.cpu_frequency()
+                self._thermal_disks = thermal.disk_temperatures()
+            except Exception as error:  # noqa: BLE001 - sensors are optional
+                errors.append(f"thermal: {error}")
+            self._thermal_at = now_ns
+        cpu_temperature = self._thermal_cpu
+        cpu_frequency = self._thermal_frequency
+        disk_temperatures = self._thermal_disks
 
         process_rss = 0
         process_threads = 0

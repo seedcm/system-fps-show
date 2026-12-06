@@ -9,6 +9,8 @@ A two-line live monitor for the Omarchy bar: **the top row is the whole machine,
 ## Features
 
 - **Two distinct rows**: global metrics on top, focused-window/process metrics below.
+- **Fixed columns on the left**: every metric has a fixed pixel width, so values never shift the row; the widget sits after the workspaces on the left side of the bar.
+- **FPS is last**: the focused window's live FPS is the final bottom-row item and never gets pushed out by a long process name or resolution.
 - **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton.
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
 - **CPU**: system CPU + package temperature; focused process CPU, threads and load.
@@ -19,7 +21,7 @@ A two-line live monitor for the Omarchy bar: **the top row is the whole machine,
 - **Temperatures**: CPU package, GPU and disk temperatures in the global row. These are device readings, not per-process shares.
 - **Fullscreen overlay**: when a fullscreen window covers the bar, a compact overlay is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input.
 - **Yellow warnings**: any metric above its threshold gets a yellow background.
-- **Low overhead**: the daemon reads `/proc`, DRM fdinfo, hwmon and Hyprland IPC directly; no per-tick shell polling.
+- **Low overhead**: the daemon reads `/proc`, DRM fdinfo, hwmon and Hyprland IPC directly; no per-tick shell polling. Full `/proc` GPU discovery runs rarely, temperatures are cached for a second, and the daemon measures around 1% of one core.
 
 ## Requirements
 
@@ -43,7 +45,7 @@ The installer:
 2. installs the daemon into `~/.local/lib/system-fps-show`;
 3. installs `fps-show` and `fps-launch`;
 4. installs and starts `system-fps-show.service` (systemd user service);
-5. installs the `seedcm.system-fps-show` plugin between the weather widget and the tray (first item of the right section, before the tray).
+5. installs the `seedcm.system-fps-show` plugin on the left of the bar, after the workspaces (more room there).
 
 Options:
 
@@ -66,15 +68,15 @@ fps-show status
 
 ### Bar
 
-Two fixed rows, placed between the weather widget and the tray:
+Two fixed rows on the left of the bar, after the workspaces:
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
-󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰓅 118  󰍹 3072×1920
+󰣆 eldenring.exe 4242  󰘚 343%  󰟽 68% 2.0G  󰋊 13.6M/s  󰍛 6.2G  󰛳 —  󰍹 3072×1920  󰓅 118
 ```
 
 - **Top (global)**: system CPU + package temperature, system GPU + temperature, system disk I/O + busy + disk temperature, memory used/total, network, display resolution and refresh rate.
-- **Bottom (focused)**: process name + PID, process CPU, process GPU (with process VRAM when known), process disk I/O, process memory, FPS and window resolution.
+- **Bottom (focused)**: process name + PID, process CPU, process GPU (with process VRAM when known), process disk I/O, process memory, window resolution and the focused window's live FPS last. Columns have fixed widths so values never shift the layout.
 - Left click opens the details popup; right click refreshes immediately.
 
 Toggle the popup from the command line:
@@ -231,8 +233,8 @@ fps-show doctor
 journalctl --user -u system-fps-show -f
 ```
 
-- **No widget on the bar**: `omarchy bar put seedcm.system-fps-show --section right --index 0`.
-- **Widget in the wrong place**: `omarchy bar move seedcm.system-fps-show --section right --index 0`.
+- **No widget on the bar**: `omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`.
+- **Widget in the wrong place**: `omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`.
 - **“Background service is not running”**: `systemctl --user start system-fps-show`.
 - **FPS stays at `--`**:
   1. launch the game with `fps-launch %command%`;

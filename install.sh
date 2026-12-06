@@ -104,8 +104,8 @@ if [ "$WITH_PLUGIN" = 1 ]; then
     fi
     if [ "$WITH_BAR" = 1 ]; then
       if command -v omarchy-shell >/dev/null 2>&1 && omarchy-shell shell ping >/dev/null 2>&1; then
-        if omarchy bar put seedcm.system-fps-show --section right --index 0 >/dev/null 2>&1; then
-          say "widget placed at the start of the right section (before the tray)"
+        if omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces >/dev/null 2>&1; then
+          say "widget placed on the left, after the workspaces"
         else
           say "could not place the widget; run: omarchy bar put seedcm.system-fps-show --section right"
         fi
