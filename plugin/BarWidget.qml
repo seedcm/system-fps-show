@@ -48,15 +48,26 @@ BarWidget {
   }
 
   readonly property var segments: {
-    var raw = String(root.setting("segments", "fps,cpu,gpu")).split(",")
+    var raw = String(root.setting("segments", "fps,cpu,gpu,mem,disk,res")).split(",")
     var out = []
     for (var i = 0; i < raw.length; i++) {
       var item = raw[i].trim()
       if (item !== "") out.push(item)
     }
-    if (out.length === 0) out = ["fps", "cpu", "gpu"]
+    if (out.length === 0) out = ["fps", "cpu", "gpu", "mem", "disk", "res"]
     return out
   }
+
+  readonly property bool compact: {
+    var value = root.setting("compact", false)
+    return root.vertical || value === true || String(value).toLowerCase() === "true"
+  }
+  readonly property real cpuTemperature: isNum(cpu.temperature_c) ? Number(cpu.temperature_c) : -1
+  readonly property real gpuTemperature: isNum(gpu.temperature_c) ? Number(gpu.temperature_c) : -1
+  readonly property real diskTemperature: isNum(disk.temperature_c) ? Number(disk.temperature_c) : -1
+  readonly property bool hasThermal: isNum(cpu.temperature_c) || isNum(gpu.temperature_c) || isNum(disk.temperature_c)
+  readonly property real cpuDisplayValue: cpuValue >= 0 ? cpuValue
+    : (fresh && isNum(cpu.system_percent) ? Number(cpu.system_percent) : -1)
 
   readonly property var history: {
     if (!hasSnapshot || !fps.history || !fps.history.length) return []
@@ -74,8 +85,8 @@ BarWidget {
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
   readonly property string uiFont: root.bar ? root.bar.fontFamily : Style.font.family
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: barContent.width + Style.space(14)
+  implicitHeight: barSize
 
   function isNum(value) {
     return value !== null && value !== undefined && !isNaN(Number(value))
@@ -111,33 +122,86 @@ BarWidget {
       .replace(/>/g, "&gt;")
   }
 
-  function barText() {
-    if (!fresh) return "󰓅 --"
-    var parts = []
-    for (var i = 0; i < segments.length; i++) {
-      if (segments[i] === "fps")
-        parts.push("󰓅 " + (hasFps ? String(Math.round(fpsValue)) : "--"))
-      else if (segments[i] === "cpu")
-        parts.push("󰘚 " + (cpuValue >= 0 ? String(Math.round(cpuValue)) + "%" : "--"))
-      else if (segments[i] === "gpu")
-        parts.push("󰟽 " + (gpuValue >= 0 ? String(Math.round(gpuValue)) + "%" : "--"))
-      else if (segments[i] === "mem")
-        parts.push("󰍛 " + bytes((snapshot.memory || {}).process_bytes))
-      else if (segments[i] === "disk")
-        parts.push("󰋊 " + fmt((Number((snapshot.disk || {}).system_read_bps || 0)
-          + Number((snapshot.disk || {}).system_write_bps || 0)) / 1048576, 1) + "M/s")
-      else if (segments[i] === "res")
-        parts.push("󰍹 " + (disp ? String(disp.width) + "×" + String(disp.height) : "--"))
+  function hasSegment(name) {
+    return segments.indexOf(name) !== -1
+  }
+
+  function bytesShort(value) {
+    if (!isNum(value)) return "—"
+    var units = ["B", "K", "M", "G", "T"]
+    var number = Number(value)
+    var unit = 0
+    while (number >= 1024 && unit < units.length - 1) {
+      number /= 1024
+      unit += 1
     }
-    return parts.join("  ")
+    return Commons.I18n.formatNumber(number, unit === 0 ? 0 : 1) + units[unit]
+  }
+
+  function rateShort(value) {
+    if (!isNum(value)) return "—"
+    var number = Number(value)
+    if (number >= 1048576) return Commons.I18n.formatNumber(number / 1048576, 1) + "M/s"
+    if (number >= 1024) return Commons.I18n.formatNumber(number / 1024, 0) + "K/s"
+    return Commons.I18n.formatNumber(number, 0) + "B/s"
+  }
+
+  function tempSuffix(value) {
+    return isNum(value) && Number(value) >= 0 ? " " + fmt(value, 0) + "°" : ""
+  }
+
+  function fpsBar() {
+    if (!fresh) return "󰓅 --"
+    return "󰓅 " + (hasFps ? String(Math.round(fpsValue)) : "--")
+  }
+
+  function cpuBar() {
+    var value = win ? cpuValue : (fresh && isNum(cpu.system_percent) ? Number(cpu.system_percent) : -1)
+    return "󰘚 " + (value >= 0 ? String(Math.round(value)) + "%" : "--") + tempSuffix(cpuTemperature)
+  }
+
+  function gpuBar() {
+    var value = gpuValue
+    if (!win && isNum(gpu.system_percent)) value = Number(gpu.system_percent)
+    return "󰟽 " + (value >= 0 ? String(Math.round(value)) + "%" : "--") + tempSuffix(gpuTemperature)
+  }
+
+  function memBar() {
+    var value = win ? mem.process_bytes : mem.system_used_bytes
+    return "󰍛 " + bytesShort(value)
+  }
+
+  function diskBar() {
+    var read = win ? Number(disk.process_read_bps || 0) : Number(disk.system_read_bps || 0)
+    var write = win ? Number(disk.process_write_bps || 0) : Number(disk.system_write_bps || 0)
+    return "󰋊 " + rateShort(read + write) + tempSuffix(diskTemperature)
+  }
+
+  function resBar() {
+    return "󰍹 " + (disp ? String(disp.width) + "×" + String(disp.height) : "--")
   }
 
   function tooltipText() {
     if (!fresh) return strings.t("daemonDown")
     var parts = [win ? (win.title || win.class || strings.t("noWindow")) : strings.t("noWindow")]
     if (hasFps) parts.push(strings.t("fps") + " " + String(Math.round(fpsValue)))
-    if (cpuValue >= 0) parts.push(strings.t("cpu") + " " + String(Math.round(cpuValue)) + "%")
-    if (gpuValue >= 0) parts.push(strings.t("gpu") + " " + String(Math.round(gpuValue)) + "%")
+    if (cpuValue >= 0 || cpuTemperature >= 0) {
+      var cpuPart = strings.t("cpu") + " " + (cpuValue >= 0 ? String(Math.round(cpuValue)) + "%" : "")
+      if (cpuTemperature >= 0) cpuPart += " " + fmt(cpuTemperature, 0) + "°C"
+      parts.push(cpuPart.trim())
+    }
+    if (gpuValue >= 0 || gpuTemperature >= 0) {
+      var gpuPart = strings.t("gpu") + " " + (gpuValue >= 0 ? String(Math.round(gpuValue)) + "%" : "")
+      if (gpuTemperature >= 0) gpuPart += " " + fmt(gpuTemperature, 0) + "°C"
+      parts.push(gpuPart.trim())
+    }
+    parts.push(strings.t("memory") + " " + bytesShort(win ? mem.process_bytes : mem.system_used_bytes))
+    var read = win ? disk.process_read_bps : disk.system_read_bps
+    var write = win ? disk.process_write_bps : disk.system_write_bps
+    var diskPart = strings.t("disk") + " " + rateShort((Number(read) || 0) + (Number(write) || 0))
+    if (diskTemperature >= 0) diskPart += " " + fmt(diskTemperature, 0) + "°C"
+    parts.push(diskPart)
+    if (disp) parts.push(String(disp.width) + "×" + String(disp.height))
     return sanitize(parts.join("  ·  "))
   }
 
@@ -172,34 +236,121 @@ BarWidget {
     return String(fps.source || strings.t("unavailable"))
   }
 
+  function mhzText(value) {
+    if (!isNum(value)) return ""
+    var mhz = Number(value)
+    if (mhz >= 1000) return Commons.I18n.formatNumber(mhz / 1000, 2) + " GHz"
+    return Commons.I18n.formatNumber(mhz, 0) + " MHz"
+  }
+
   function cpuDetail() {
-    if (!fresh || cpuValue < 0) return ""
-    var detail = strings.t("system") + " " + fmt(cpu.system_percent, 1) + "%"
-    if (isNum(proc.threads)) detail += " · " + strings.t("threads").arg(String(proc.threads))
-    if (cpu.load && cpu.load.length) detail += " · " + strings.t("load") + " " + fmt(cpu.load[0], 2)
-    return detail
+    if (!fresh) return ""
+    var parts = []
+    if (isNum(cpu.system_percent)) parts.push(strings.t("system") + " " + fmt(cpu.system_percent, 1) + "%")
+    if (isNum(cpu.temperature_c)) parts.push(fmt(cpu.temperature_c, 0) + "°C")
+    if (isNum(cpu.frequency_max_mhz)) parts.push(mhzText(cpu.frequency_max_mhz))
+    if (isNum(cpu.frequency_cap_mhz)) parts.push("max " + mhzText(cpu.frequency_cap_mhz))
+    return parts.join(" · ")
+  }
+
+  function cpuDetail2() {
+    if (!fresh) return ""
+    var parts = []
+    if (isNum(proc.threads)) parts.push(strings.t("threads").arg(String(proc.threads)))
+    if (cpu.load && cpu.load.length) parts.push(strings.t("load") + " " + fmt(cpu.load[0], 2))
+    if (cpu.governor) parts.push(String(cpu.governor))
+    return parts.join(" · ")
   }
 
   function gpuDetail() {
+    return fresh ? String(gpu.name || strings.t("noGpu")) : ""
+  }
+
+  function gpuDetail2() {
     if (!fresh) return ""
-    var detail = String(gpu.name || strings.t("noGpu"))
+    var parts = []
+    if (isNum(gpu.system_percent)) parts.push(strings.t("system") + " " + fmt(gpu.system_percent, 1) + "%")
+    if (isNum(gpu.temperature_c)) parts.push(fmt(gpu.temperature_c, 0) + "°C")
+    if (isNum(gpu.frequency_mhz)) parts.push(mhzText(gpu.frequency_mhz))
     if (isNum(gpu.memory_used_bytes) && isNum(gpu.memory_total_bytes))
-      detail += " · " + bytes(gpu.memory_used_bytes) + " / " + bytes(gpu.memory_total_bytes)
-    if (isNum(gpu.system_percent)) detail += " · " + strings.t("gpuSystem") + " " + fmt(gpu.system_percent, 1) + "%"
-    if (isNum(gpu.temperature_c)) detail += " · " + fmt(gpu.temperature_c, 0) + "°C"
-    return detail
+      parts.push(strings.t("vram") + " " + fmt(gpu.memory_used_bytes / 1073741824, 1) + "/" + fmt(gpu.memory_total_bytes / 1073741824, 1) + " GiB")
+    if (isNum(gpu.power_w)) parts.push(fmt(gpu.power_w, 1) + " W")
+    return parts.join(" · ")
   }
 
   function memoryDetail() {
     if (!fresh || !isNum(mem.system_total_bytes)) return ""
-    return strings.t("system") + " " + bytes(mem.system_used_bytes) + " / " + bytes(mem.system_total_bytes)
+    var parts = [strings.t("system") + " " + bytes(mem.system_used_bytes) + " / " + bytes(mem.system_total_bytes)]
+    if (isNum(mem.process_percent)) parts.push(fmt(mem.process_percent, 1) + "%")
+    return parts.join(" · ")
+  }
+
+  function memoryDetail2() {
+    if (!fresh || !isNum(mem.swap_total_bytes) || Number(mem.swap_total_bytes) <= 0) return ""
+    return strings.t("swap") + " " + bytes(mem.swap_used_bytes) + " / " + bytes(mem.swap_total_bytes)
+  }
+
+  function diskValue() {
+    var read = win ? disk.process_read_bps : disk.system_read_bps
+    var write = win ? disk.process_write_bps : disk.system_write_bps
+    return strings.t("read") + " " + rate(read) + "  ·  " + strings.t("write") + " " + rate(write)
   }
 
   function diskDetail() {
-    if (!disk.paths || !disk.paths.length) return ""
-    var item = disk.paths[0]
-    return String(item.path) + " · " + fmt(item.used_percent, 0) + "% " + strings.t("used")
-      + " · " + bytes(item.free_bytes) + " " + strings.t("free")
+    if (!fresh) return ""
+    var parts = [
+      strings.t("system") + " " + strings.t("read") + " " + rate(disk.system_read_bps)
+        + " " + strings.t("write") + " " + rate(disk.system_write_bps)
+    ]
+    if (isNum(disk.busy_percent)) parts.push(strings.t("busy") + " " + fmt(disk.busy_percent, 1) + "%")
+    return parts.join(" · ")
+  }
+
+  function diskDetail2() {
+    if (!fresh) return ""
+    var parts = []
+    if (disk.devices && disk.devices.length) {
+      var temps = []
+      for (var i = 0; i < Math.min(2, disk.devices.length); i++) {
+        var device = disk.devices[i]
+        if (isNum(device.temperature_c))
+          temps.push(String(device.name) + " " + fmt(device.temperature_c, 0) + "°C")
+      }
+      if (temps.length) parts.push(temps.join(" · "))
+    }
+    if (disk.paths && disk.paths.length) {
+      var item = disk.paths[0]
+      parts.push(String(item.path) + " " + fmt(item.used_percent, 0) + "% " + strings.t("used")
+        + " · " + bytes(item.free_bytes) + " " + strings.t("free"))
+    }
+    return parts.join(" · ")
+  }
+
+  function thermalValue() {
+    var cpuPart = isNum(cpu.temperature_c) ? fmt(cpu.temperature_c, 0) + "°" : "—"
+    var gpuPart = isNum(gpu.temperature_c) ? fmt(gpu.temperature_c, 0) + "°" : "—"
+    var diskPart = isNum(disk.temperature_c) ? fmt(disk.temperature_c, 0) + "°" : "—"
+    return "CPU " + cpuPart + " · GPU " + gpuPart + " · " + strings.t("disk") + " " + diskPart
+  }
+
+  function thermalDetail() {
+    var parts = []
+    if (cpu.temperature_label) parts.push(String(cpu.temperature_label))
+    if (gpu.adapters && gpu.adapters.length) {
+      for (var i = 0; i < gpu.adapters.length; i++) {
+        var adapter = gpu.adapters[i]
+        if (!isNum(adapter.temperature_c)) continue
+        parts.push(String(adapter.vendor || adapter.name).toUpperCase() + " " + fmt(adapter.temperature_c, 0) + "°C")
+      }
+    }
+    if (disk.devices && disk.devices.length) {
+      for (var j = 0; j < disk.devices.length; j++) {
+        var device = disk.devices[j]
+        if (!isNum(device.temperature_c)) continue
+        parts.push(String(device.name) + " " + fmt(device.temperature_c, 0) + "°C")
+      }
+    }
+    return parts.join(" · ")
   }
 
   function displayDetail() {
@@ -292,16 +443,85 @@ BarWidget {
     onTriggered: root.copied = false
   }
 
-  WidgetButton {
-    id: button
-    anchors.fill: parent
-    bar: root.bar
-    text: root.barText()
-    tooltipText: root.tooltipText()
-    onPressed: function(mouseButton) {
-      if (mouseButton === Qt.LeftButton) root.popupOpen = !root.popupOpen
-      else if (mouseButton === Qt.RightButton) root.refresh()
+  Item {
+    id: barContent
+    anchors.centerIn: parent
+    width: barRow.implicitWidth
+    height: barRow.implicitHeight
+    opacity: mouseArea.pressed ? 0.55 : 1
+
+    Behavior on opacity {
+      NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
     }
+
+    Row {
+      id: barRow
+      spacing: Style.space(7)
+
+      Text {
+        textFormat: Text.PlainText
+        visible: root.hasSegment("fps") || !root.fresh
+        text: root.fpsBar()
+        color: Commons.Color.accent
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: true
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.fresh && root.hasSegment("cpu")
+        text: root.cpuBar()
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.fresh && root.hasSegment("gpu")
+        text: root.gpuBar()
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.fresh && !root.compact && root.hasSegment("mem")
+        text: root.memBar()
+        color: Qt.darker(root.uiFg, 1.45)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.fresh && !root.compact && root.hasSegment("disk")
+        text: root.diskBar()
+        color: Qt.darker(root.uiFg, 1.45)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        textFormat: Text.PlainText
+        visible: root.fresh && !root.compact && root.hasSegment("res")
+        text: root.resBar()
+        color: Qt.darker(root.uiFg, 1.45)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+    }
+  }
+
+  MouseArea {
+    id: mouseArea
+    anchors.fill: parent
+    hoverEnabled: true
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    cursorShape: Qt.PointingHandCursor
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.LeftButton) root.popupOpen = !root.popupOpen
+      else if (mouse.button === Qt.RightButton) root.refresh()
+    }
+    onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
+    onExited: if (root.bar) root.bar.hideTooltip(root)
   }
 
   PopupCard {
@@ -310,7 +530,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(360))
+    contentWidth: popup.fittedContentWidth(Style.space(420))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Column {
@@ -435,8 +655,9 @@ BarWidget {
       MetricRow {
         glyph: "󰘚"
         label: strings.t("cpu")
-        value: root.cpuValue >= 0 ? root.fmt(root.cpuValue, 1) + "%" : "—"
+        value: root.cpuDisplayValue >= 0 ? root.fmt(root.cpuDisplayValue, 1) + "%" : "—"
         detail: root.cpuDetail()
+        detail2: root.cpuDetail2()
       }
 
       MetricRow {
@@ -444,21 +665,31 @@ BarWidget {
         label: strings.t("gpu")
         value: root.gpuValue >= 0 ? root.fmt(root.gpuValue, 1) + "%" : "—"
         detail: root.gpuDetail()
+        detail2: root.gpuDetail2()
+      }
+
+      MetricRow {
+        glyph: "󰔏"
+        label: strings.t("temperature")
+        value: root.thermalValue()
+        detail: root.thermalDetail()
+        visible: root.fresh && root.hasThermal
       }
 
       MetricRow {
         glyph: "󰍛"
         label: strings.t("memory")
-        value: root.bytes(root.mem.process_bytes)
+        value: root.win ? root.bytes(root.mem.process_bytes) : root.bytes(root.mem.system_used_bytes)
         detail: root.memoryDetail()
+        detail2: root.memoryDetail2()
       }
 
       MetricRow {
         glyph: "󰋊"
         label: strings.t("disk")
-        value: strings.t("read") + " " + root.rate(root.disk.system_read_bps)
-          + "  ·  " + strings.t("write") + " " + root.rate(root.disk.system_write_bps)
+        value: root.diskValue()
         detail: root.diskDetail()
+        detail2: root.diskDetail2()
       }
 
       MetricRow {
@@ -561,6 +792,7 @@ BarWidget {
     property string label: ""
     property string value: ""
     property string detail: ""
+    property string detail2: ""
     width: column.width
     spacing: Style.space(2)
 
@@ -603,6 +835,18 @@ BarWidget {
       text: metric.detail
       visible: metric.detail !== ""
       color: Qt.darker(root.uiFg, 1.8)
+      font.family: root.uiFont
+      font.pixelSize: Style.font.caption
+      elide: Text.ElideRight
+    }
+
+    Text {
+      textFormat: Text.PlainText
+      x: Style.space(28)
+      width: parent.width - Style.space(28)
+      text: metric.detail2
+      visible: metric.detail2 !== ""
+      color: Qt.darker(root.uiFg, 2.0)
       font.family: root.uiFont
       font.pixelSize: Style.font.caption
       elide: Text.ElideRight

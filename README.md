@@ -8,10 +8,11 @@
 
 - **焦点窗口级 FPS**：通过自带的 OpenGL / Vulkan 探针统计真实呈现帧数，游戏（含 Steam / Proton 下的 Vulkan 游戏）也能拿到，不只显示刷新率。
 - **进程树聚合**：窗口进程、Wine/Proton 子进程、启动器的 CPU / 内存 / 硬盘 IO 都算在一起。
-- **处理器**：进程 CPU、整机 CPU、线程数、负载。
-- **显卡**：Intel / AMD 走 DRM fdinfo 的每进程 GPU 时间；NVIDIA 走 `nvidia-smi pmon`，同时显示整卡利用率、显存和温度。
-- **内存**：进程 RSS、整机已用 / 总量。
-- **硬盘**：整机读写吞吐、进程读写吞吐、挂载点用量。
+- **处理器**：进程 CPU、整机 CPU、封装温度、当前/最高频率、调度器、线程数、负载。
+- **显卡**：Intel / AMD 走 DRM fdinfo 的每进程 GPU 时间；NVIDIA 走 `nvidia-smi pmon`。同时显示整卡利用率、显存、温度、频率和功耗（驱动支持时）。
+- **内存**：进程 RSS 及占整机比例、整机已用 / 总量、Swap 用量。
+- **硬盘**：进程读写吞吐、整机读写吞吐、磁盘忙碌比例、每块 NVMe / SATA 盘温度、挂载点用量。
+- **温度**：CPU 封装、GPU、硬盘温度集中成一行；温度是设备级读数，不是“某个进程的份额”。
 - **分辨率**：物理分辨率、刷新率、缩放，以及窗口尺寸。
 - **不轮询 shell 命令**：后台守护进程直接读 `/proc`、DRM fdinfo 和 Hyprland IPC，每 0.5 秒原子更新一份 `state.json`，插件只读这个小文件。
 - 中英文界面跟随 Omarchy 语言设置；跟随主题色、字体、动画和栏位置。
@@ -55,12 +56,13 @@ fps-show status
 
 ### 顶栏
 
-右侧默认显示三段：
+右侧默认一行显示全部关键指标：
 
 ```
-󰓅 118   󰘚 143%   󰟽 68%
-  FPS      进程 CPU    进程 GPU
+󰓅 118  󰘚 143% 51°  󰟽 68% 62°  󰍛 6.2G  󰋊 13.6M/s 44°  󰍹 3072×1920
 ```
+
+依次是 FPS、焦点进程 CPU（带封装温度）、GPU（带温度）、焦点进程内存、焦点进程磁盘读写合计（带最高硬盘温度）和分辨率。没有焦点窗口时，CPU / GPU / 内存 / 硬盘自动显示整机值。
 
 - 左键：打开详情弹窗（再次左键或点外面关闭）。
 - 右键：立即重新读取状态。
@@ -72,14 +74,21 @@ omarchy-shell seedcm.system-fps-show open
 omarchy-shell seedcm.system-fps-show close
 ```
 
-自定义显示哪几段（逗号分隔，可选 `fps`、`cpu`、`gpu`、`mem`、`disk`、`res`）：
+默认全开（`fps,cpu,gpu,mem,disk,res`），可以按需裁剪：
 
 ```bash
 omarchy bar set seedcm.system-fps-show segments "fps,cpu"
 omarchy bar set seedcm.system-fps-show segments "fps,gpu,mem,disk,res"
+omarchy bar set seedcm.system-fps-show segments "fps,cpu,gpu,mem,disk,res"
 ```
 
-`mem` 是焦点进程内存，`disk` 是整机读写合计，`res` 是当前输出分辨率。
+如果只要 FPS / CPU / GPU 三项、隐藏内存/硬盘/分辨率，可以打开紧凑模式：
+
+```bash
+omarchy bar set seedcm.system-fps-show compact true
+```
+
+`mem` 是焦点进程内存，`disk` 是焦点进程读写合计，`res` 是当前输出分辨率；没有焦点窗口时自动切换为整机值。
 
 把插件挪到其它位置：
 
@@ -170,10 +179,11 @@ systemctl --user restart system-fps-show.service
 | 焦点窗口、窗口尺寸、显示器、刷新率 | Hyprland 命令 socket（`j/activewindow`、`j/monitors`） |
 | FPS | OpenGL / Vulkan 探针写入 `/dev/shm/system-fps-show/<pid>-<api>.bin`；其次 MangoHud 日志 |
 | CPU | `/proc/stat`、`/proc/<pid>/stat`（含子进程） |
-| GPU（Intel / AMD） | `/proc/<pid>/fdinfo/*` 的 `drm-engine-*` 时间差，`drm-pdev` 区分显卡 |
-| GPU（NVIDIA） | `nvidia-smi` 整卡查询 + `nvidia-smi pmon` 每进程利用率 |
+| CPU 温度 / 频率 | `/sys/class/hwmon`（coretemp / k10temp 等）、`/sys/devices/system/cpu/cpufreq` |
+| GPU（Intel / AMD） | `/proc/<pid>/fdinfo/*` 的 `drm-engine-*` 时间差，`drm-pdev` 区分显卡；温度 / 频率走 hwmon 与 i915/amdgpu sysfs |
+| GPU（NVIDIA） | `nvidia-smi` 整卡查询（利用率、显存、温度、频率、功耗）+ `nvidia-smi pmon` 每进程利用率 |
 | 内存 | `/proc/meminfo`、`/proc/<pid>/status` |
-| 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs` |
+| 硬盘 | `/proc/diskstats`、`/proc/<pid>/io`、`statvfs`；温度走 `nvme` / `drivetemp` hwmon |
 | 分辨率 | Hyprland 显示器 `width/height/refreshRate/scale` + 窗口 `size` |
 
 守护进程的单一输出是：

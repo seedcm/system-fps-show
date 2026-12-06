@@ -46,6 +46,7 @@
 | `hyprland.py` | AF_UNIX 命令 socket、窗口/显示器缓存 |
 | `procfs.py` | `/proc` 解析、进程树、CPU/磁盘/内存增量计量 |
 | `gpu.py` | DRM fdinfo 每进程 GPU 时间、NVIDIA pmon 线程、适配器发现 |
+| `thermal.py` | hwmon 温度、cpufreq / GPU 频率、NVMe / SATA 硬盘温度 |
 | `fps.py` | 探针共享内存读取、MangoHud 日志回退、FPS 平滑与历史 |
 | `collector.py` | 汇总一轮状态，单点容错（某个采集器失败不影响其它字段） |
 | `daemon.py` | 锁、信号、节拍、原子写、单次模式 |
@@ -73,18 +74,32 @@
     "pid": 4242, "name": "eldenring.exe", "cmdline": "...", "threads": 38,
     "pids": [4242, 4243], "pids_total": 3, "rss_bytes": 6710000000
   },
-  "cpu": {"process_percent": 143.2, "system_percent": 22.8, "cores": 16, "load": [3.21, 2.74, 2.12]},
-  "gpu": {
-    "name": "Intel Arc Graphics (Meteor Lake-P)", "vendor": "intel",
-    "pdev": "0000:00:02.0", "process_percent": 67.8, "system_percent": null,
-    "memory_process_bytes": 2147000000, "memory_used_bytes": null,
-    "memory_total_bytes": null, "temperature_c": null, "source": "fdinfo",
-    "adapters": [{"name": "...", "vendor": "intel", "pdev": "...", "process_percent": 67.8, "system_percent": null}]
+  "cpu": {
+    "process_percent": 143.2, "system_percent": 22.8, "cores": 16,
+    "load": [3.21, 2.74, 2.12],
+    "temperature_c": 51.0, "temperature_label": "Package id 0",
+    "frequency_mhz": 2800.0, "frequency_max_mhz": 3800.0,
+    "frequency_cap_mhz": 4800.0, "governor": "powersave"
   },
-  "memory": {"process_bytes": 6710000000, "system_used_bytes": 13200000000, "system_total_bytes": 33067139072, "system_available_bytes": 19179315200},
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4060 Laptop GPU", "vendor": "nvidia",
+    "pdev": "0000:01:00.0", "process_percent": 67.8, "system_percent": 68.0,
+    "memory_process_bytes": 2147000000, "memory_used_bytes": 2800000000,
+    "memory_total_bytes": 8589934592, "temperature_c": 62.0,
+    "frequency_mhz": 2100.0, "power_w": 45.2, "source": "nvidia-smi",
+    "adapters": [{"name": "...", "vendor": "nvidia", "pdev": "...", "process_percent": 67.8, "system_percent": 68.0, "temperature_c": 62.0, "frequency_mhz": 2100.0}]
+  },
+  "memory": {
+    "process_bytes": 6710000000, "process_percent": 20.3,
+    "system_used_bytes": 13200000000, "system_total_bytes": 33067139072,
+    "system_available_bytes": 19179315200,
+    "swap_total_bytes": 41657765888, "swap_used_bytes": 599212032
+  },
   "disk": {
     "process_read_bps": 12800000, "process_write_bps": 1450000,
     "system_read_bps": 48200000, "system_write_bps": 9800000,
+    "busy_percent": 4.2, "temperature_c": 43.9,
+    "devices": [{"name": "nvme0n1", "model": "XG7000-2TB 2242", "temperature_c": 43.9, "sensor": "Composite", "source": "nvme"}],
     "paths": [{"path": "/", "total_bytes": 931000000000, "free_bytes": 412000000000, "used_bytes": 519000000000, "used_percent": 55.7}]
   },
   "display": {"name": "eDP-2", "width": 3072, "height": 1920, "logical_width": 2304, "logical_height": 1440, "refresh_hz": 165.0, "scale": 1.333, "x": 0, "y": 0},
@@ -105,6 +120,9 @@
 - 磁盘吞吐：字节/秒。
 - 分辨率：物理像素；`logical_*` 是除以 `scale` 后的逻辑像素。
 - `fps.value` 是最近 `fps_window_s` 内帧间隔中位数的倒数，再做指数平滑；`idle` 表示超过 400 ms 没有新帧。
+- `cpu.temperature_c`、`gpu.temperature_c`、`disk.temperature_c` 是设备级传感器读数；进程没有独立温度。`gpu.adapters[]` 保留每块显卡各自的温度/频率，便于区分 iGPU 与 dGPU。
+- `cpu.frequency_mhz` 是各策略当前频率的平均值，`frequency_max_mhz` 是当前最高核，`frequency_cap_mhz` 是硬件上限。
+- `disk.busy_percent` 是各整盘 `io_ticks` 增量除以时间后的最大值。
 
 前端只依赖 `schema`、`generated_at` 和上述字段；缺字段时全部按“无数据”处理，不假设后端版本。
 

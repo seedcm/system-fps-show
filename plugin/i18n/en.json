@@ -35,5 +35,9 @@
   "api.vulkan": "Vulkan",
   "api.opengl": "OpenGL",
   "gpuSystem": "GPU (system)",
-  "noGpu": "No GPU data"
+  "noGpu": "No GPU data",
+  "temperature": "Temp",
+  "swap": "Swap",
+  "busy": "busy",
+  "vram": "VRAM"
 }

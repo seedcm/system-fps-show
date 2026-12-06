@@ -18,6 +18,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Iterable
 
+from . import thermal
 from .util import clamp, read_text
 
 _VENDOR_IDS = {
@@ -235,6 +236,8 @@ class NvidiaSampler(threading.Thread):
             "memory_used": None,
             "memory_total": None,
             "temperature": None,
+            "clock_mhz": None,
+            "power_w": None,
             "processes": {},
             "updated_at": 0.0,
             "error": None,
@@ -258,14 +261,17 @@ class NvidiaSampler(threading.Thread):
     def _query(self) -> None:
         output = self._run(
             [
-                "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu",
+                "--query-gpu=name,utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.current.graphics,power.draw",
                 "--format=csv,noheader,nounits",
             ]
         )
         rows = [line for line in output.splitlines() if line.strip()]
         if not rows:
             raise RuntimeError("nvidia-smi returned no GPUs")
-        name, util, used, total, temp = [item.strip() for item in rows[0].split(",")]
+        parts = [item.strip() for item in rows[0].split(",")]
+        if len(parts) < 7:
+            raise RuntimeError("unexpected nvidia-smi output")
+        name, util, used, total, temp, clock, power = parts[:7]
         processes: dict[int, float] = {}
         try:
             pmon = self._run(["pmon", "-c", "1"], timeout=3.5)
@@ -292,6 +298,8 @@ class NvidiaSampler(threading.Thread):
                 "memory_used": int(float(used) * 1024 * 1024) if used not in ("", "[N/A]") else None,
                 "memory_total": int(float(total) * 1024 * 1024) if total not in ("", "[N/A]") else None,
                 "temperature": float(temp) if temp not in ("", "[N/A]") else None,
+                "clock_mhz": float(clock) if clock not in ("", "[N/A]") else None,
+                "power_w": float(power) if power not in ("", "[N/A]") else None,
                 "processes": processes,
                 "updated_at": time.time(),
                 "error": None,
@@ -371,21 +379,39 @@ class GpuReader:
 
         adapter_rows = []
         for item in self.adapters:
+            temperature = thermal.gpu_temperature(item.card)
+            frequency = thermal.gpu_frequency(item.card, item.vendor)
             row: dict[str, Any] = {
                 "name": item.name,
                 "vendor": item.vendor,
                 "pdev": item.pdev,
                 "process_percent": None,
                 "system_percent": None,
+                "temperature_c": temperature.celsius if temperature else None,
+                "frequency_mhz": frequency,
             }
             if item.vendor == "nvidia" and nvidia and nvidia.get("available"):
                 row["system_percent"] = nvidia.get("utilization")
+                row["temperature_c"] = nvidia.get("temperature")
+                row["frequency_mhz"] = nvidia.get("clock_mhz")
             if item.pdev in per_pdev:
                 row["process_percent"] = round(clamp(per_pdev[item.pdev], 0, 100), 1)
             adapter_rows.append(row)
 
         memory_process = primary[2] if primary else 0
         is_nvidia = bool(adapter is not None and adapter.vendor == "nvidia")
+        temperature_c = None
+        frequency_mhz = None
+        power_w = None
+        if adapter is not None:
+            if is_nvidia and nvidia and nvidia.get("available"):
+                temperature_c = nvidia.get("temperature")
+                frequency_mhz = nvidia.get("clock_mhz")
+                power_w = nvidia.get("power_w")
+            else:
+                thermal_reading = thermal.gpu_temperature(adapter.card)
+                temperature_c = thermal_reading.celsius if thermal_reading else None
+                frequency_mhz = thermal.gpu_frequency(adapter.card, adapter.vendor)
         return {
             "name": (
                 (nvidia.get("name") or adapter.name)
@@ -399,7 +425,9 @@ class GpuReader:
             "memory_process_bytes": memory_process,
             "memory_used_bytes": nvidia.get("memory_used") if is_nvidia and nvidia else None,
             "memory_total_bytes": nvidia.get("memory_total") if is_nvidia and nvidia else None,
-            "temperature_c": nvidia.get("temperature") if is_nvidia and nvidia else None,
+            "temperature_c": temperature_c,
+            "frequency_mhz": frequency_mhz,
+            "power_w": power_w,
             "source": (
                 "nvidia-smi"
                 if primary and adapter is not None and adapter.vendor == "nvidia"

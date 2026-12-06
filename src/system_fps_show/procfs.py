@@ -11,6 +11,8 @@ import time
 from dataclasses import dataclass
 from typing import Iterable
 
+from .util import clamp
+
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 CPU_COUNT = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
 
@@ -187,12 +189,16 @@ def memory() -> dict[str, int]:
     if available is None:
         available = values.get("MemFree", 0) + values.get("Buffers", 0) + values.get("Cached", 0)
     used = max(0, total - available)
+    swap_total = values.get("SwapTotal", 0)
+    swap_free = values.get("SwapFree", 0)
     return {
         "total_bytes": total,
         "available_bytes": available,
         "used_bytes": used,
         "free_bytes": values.get("MemFree", 0),
         "cached_bytes": values.get("Cached", 0),
+        "swap_total_bytes": swap_total,
+        "swap_used_bytes": max(0, swap_total - swap_free),
     }
 
 
@@ -212,24 +218,32 @@ def whole_disks() -> set[str]:
     return {name for name in names if not name.startswith(_WHOLE_DISK_EXCLUDES)}
 
 
-def disk_sectors() -> tuple[int, int]:
-    """Sectors read and written across whole block devices."""
+def disk_activity() -> tuple[int, int, dict[str, int]]:
+    """Sectors read/written and io_ticks (ms busy) for whole block devices."""
     disks = whole_disks()
     read_sectors = 0
     write_sectors = 0
+    io_ticks: dict[str, int] = {}
     try:
         with open("/proc/diskstats", "r", encoding="ascii") as handle:
             for line in handle:
                 fields = line.split()
-                if len(fields) < 10 or fields[2] not in disks:
+                if len(fields) < 13 or fields[2] not in disks:
                     continue
                 try:
                     read_sectors += int(fields[5])
                     write_sectors += int(fields[9])
+                    io_ticks[fields[2]] = int(fields[12])
                 except ValueError:
                     continue
     except OSError:
-        return (0, 0)
+        return (0, 0, {})
+    return (read_sectors, write_sectors, io_ticks)
+
+
+def disk_sectors() -> tuple[int, int]:
+    """Sectors read and written across whole block devices."""
+    read_sectors, write_sectors, _ = disk_activity()
     return (read_sectors, write_sectors)
 
 
@@ -294,18 +308,24 @@ class SystemCpuMeter:
 
 class DiskIoMeter:
     def __init__(self) -> None:
-        self._previous: tuple[int, int, int] | None = None
+        self._previous: tuple[int, int, dict[str, int], int] | None = None
 
-    def sample(self, now_ns: int) -> tuple[int, int]:
-        read_sectors, write_sectors = disk_sectors()
+    def sample(self, now_ns: int) -> tuple[int, int, float]:
+        read_sectors, write_sectors, ticks = disk_activity()
         previous = self._previous
-        self._previous = (read_sectors, write_sectors, now_ns)
+        self._previous = (read_sectors, write_sectors, ticks, now_ns)
         if previous is None:
-            return (0, 0)
-        elapsed = max(1e-9, (now_ns - previous[2]) / 1e9)
+            return (0, 0, 0.0)
+        elapsed = max(1e-9, (now_ns - previous[3]) / 1e9)
         read_bps = max(0, read_sectors - previous[0]) * 512 / elapsed
         write_bps = max(0, write_sectors - previous[1]) * 512 / elapsed
-        return (int(read_bps), int(write_bps))
+        busy = 0.0
+        for name, value in ticks.items():
+            old = previous[2].get(name)
+            if old is None:
+                continue
+            busy = max(busy, max(0, value - old) / (elapsed * 1000.0) * 100.0)
+        return (int(read_bps), int(write_bps), clamp(busy, 0.0, 100.0))
 
 
 class ProcessIoMeter:

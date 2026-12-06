@@ -68,26 +68,56 @@ def pretty(state: dict[str, Any]) -> str:
         )
     else:
         lines.append("FPS      unavailable" + (" (launch with fps-launch)" if fps.get("hint") else ""))
-    lines.append(
+    cpu_line = (
         f"CPU      {cpu.get('process_percent', 0)}% process   "
-        f"{cpu.get('system_percent', 0)}% system   load {', '.join(map(str, cpu.get('load') or []))}"
+        f"{cpu.get('system_percent', 0)}% system"
     )
+    if cpu.get("temperature_c") is not None:
+        cpu_line += f"   {cpu['temperature_c']}°C"
+    if cpu.get("frequency_max_mhz"):
+        cpu_line += f"   {cpu['frequency_max_mhz']:.0f} MHz"
+        if cpu.get("frequency_cap_mhz"):
+            cpu_line += f" (max {cpu['frequency_cap_mhz']:.0f})"
+    cpu_line += f"   load {', '.join(map(str, cpu.get('load') or []))}"
+    lines.append(cpu_line)
+
     gpu_process = gpu.get("process_percent")
     gpu_line = f"GPU      {gpu_process}% process" if gpu_process is not None else "GPU      — process"
     if gpu.get("name"):
         gpu_line += f"   {gpu['name']}"
     if gpu.get("system_percent") is not None:
         gpu_line += f"   {gpu['system_percent']}% device"
+    if gpu.get("temperature_c") is not None:
+        gpu_line += f"   {gpu['temperature_c']}°C"
+    if gpu.get("frequency_mhz"):
+        gpu_line += f"   {gpu['frequency_mhz']:.0f} MHz"
+    if gpu.get("power_w") is not None:
+        gpu_line += f"   {gpu['power_w']:.1f} W"
     lines.append(gpu_line)
-    lines.append(
+
+    memory_line = (
         f"Memory   {human_bytes(memory.get('process_bytes'))} process   "
         f"{human_bytes(memory.get('system_used_bytes'))} / {human_bytes(memory.get('system_total_bytes'))}"
     )
-    lines.append(
+    if memory.get("process_percent") is not None:
+        memory_line += f"   {memory['process_percent']}%"
+    if memory.get("swap_total_bytes"):
+        memory_line += (
+            f"   swap {human_bytes(memory.get('swap_used_bytes'))}"
+            f" / {human_bytes(memory.get('swap_total_bytes'))}"
+        )
+    lines.append(memory_line)
+
+    disk_line = (
         f"Disk     R {human_rate(disk.get('system_read_bps'))}   "
         f"W {human_rate(disk.get('system_write_bps'))}   "
         f"process R {human_rate(disk.get('process_read_bps'))} W {human_rate(disk.get('process_write_bps'))}"
     )
+    if disk.get("busy_percent") is not None:
+        disk_line += f"   busy {disk['busy_percent']}%"
+    if disk.get("temperature_c") is not None:
+        disk_line += f"   {disk['temperature_c']}°C"
+    lines.append(disk_line)
     if display:
         lines.append(
             f"Display  {display.get('name')} {display.get('width')}x{display.get('height')} "
@@ -171,6 +201,24 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         _check(bool(adapters), "GPU adapters: " + ", ".join(adapter.name for adapter in adapters))
     except Exception as error:  # noqa: BLE001
         _check(False, "GPU discovery", str(error))
+
+    try:
+        from . import thermal
+
+        reading = thermal.cpu_temperature()
+        if reading is not None:
+            _check(True, f"CPU temperature: {reading.celsius}°C ({reading.label}, {reading.source})")
+        else:
+            _info("CPU temperature", "no hwmon package sensor")
+        disks = thermal.disk_temperatures()
+        if disks:
+            _check(True, "Disk temperatures: " + ", ".join(
+                f"{item['name']} {item['temperature_c']}°C" for item in disks
+            ))
+        else:
+            _info("Disk temperatures", "no nvme/drivetemp hwmon sensor")
+    except Exception as error:  # noqa: BLE001
+        _check(False, "Thermal sensors", str(error))
 
     root = paths.install_root()
     for rel in ("probe/64/libfpsprobe_gl.so", "probe/64/libfpsprobe_vk.so"):

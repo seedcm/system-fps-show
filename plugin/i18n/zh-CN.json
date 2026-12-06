@@ -35,5 +35,9 @@
   "api.vulkan": "Vulkan",
   "api.opengl": "OpenGL",
   "gpuSystem": "系统 GPU",
-  "noGpu": "无 GPU 数据"
+  "noGpu": "无 GPU 数据",
+  "temperature": "温度",
+  "swap": "交换",
+  "busy": "忙碌",
+  "vram": "显存"
 }

@@ -6,7 +6,7 @@ import os
 import time
 from typing import Any
 
-from . import __version__, paths, procfs
+from . import __version__, paths, procfs, thermal
 from .config import Config
 from .fps import FpsReader
 from .gpu import GpuReader
@@ -126,6 +126,16 @@ class Collector:
         system_cpu = self.system_cpu.sample(now_ns)
         memory = procfs.memory()
 
+        cpu_temperature = None
+        cpu_frequency: dict[str, object] = {}
+        disk_temperatures: list[dict[str, object]] = []
+        try:
+            cpu_temperature = thermal.cpu_temperature()
+            cpu_frequency = thermal.cpu_frequency()
+            disk_temperatures = thermal.disk_temperatures()
+        except Exception as error:  # noqa: BLE001 - sensors are optional
+            errors.append(f"thermal: {error}")
+
         process_rss = 0
         process_threads = 0
         for pid in pids:
@@ -151,7 +161,7 @@ class Collector:
         else:
             self._process_rates = (0.0, 0.0)
 
-        system_read, system_write = self.disk_io.sample(now_ns)
+        system_read, system_write, disk_busy = self.disk_io.sample(now_ns)
 
         display = _display_payload(monitor)
         display_name = display["name"] if display else ""
@@ -169,6 +179,8 @@ class Collector:
                 "memory_used_bytes": None,
                 "memory_total_bytes": None,
                 "temperature_c": None,
+                "frequency_mhz": None,
+                "power_w": None,
                 "source": None,
                 "adapters": [],
             }
@@ -235,19 +247,35 @@ class Collector:
                 "system_percent": round(system_cpu, 1),
                 "cores": procfs.CPU_COUNT,
                 "load": [round(value, 2) for value in load],
+                "temperature_c": cpu_temperature.celsius if cpu_temperature else None,
+                "temperature_label": cpu_temperature.label if cpu_temperature else None,
+                "frequency_mhz": cpu_frequency.get("frequency_mhz"),
+                "frequency_max_mhz": cpu_frequency.get("frequency_max_mhz"),
+                "frequency_cap_mhz": cpu_frequency.get("frequency_cap_mhz"),
+                "governor": cpu_frequency.get("governor"),
             },
             "gpu": gpu,
             "memory": {
                 "process_bytes": process_rss,
+                "process_percent": round(
+                    (process_rss / memory["total_bytes"] * 100.0) if memory["total_bytes"] else 0.0, 1
+                ),
                 "system_total_bytes": memory["total_bytes"],
                 "system_used_bytes": memory["used_bytes"],
                 "system_available_bytes": memory["available_bytes"],
+                "swap_total_bytes": memory["swap_total_bytes"],
+                "swap_used_bytes": memory["swap_used_bytes"],
             },
             "disk": {
                 "process_read_bps": int(self._process_rates[0]),
                 "process_write_bps": int(self._process_rates[1]),
                 "system_read_bps": int(system_read),
                 "system_write_bps": int(system_write),
+                "busy_percent": round(disk_busy, 1),
+                "temperature_c": (
+                    max((float(item["temperature_c"]) for item in disk_temperatures), default=None)
+                ),
+                "devices": disk_temperatures,
                 "paths": usage,
             },
             "display": display,
