@@ -917,8 +917,8 @@ BarWidget {
         warning: root.warnFocusFps
         foreground: Commons.Color.accent
         bold: true
-        visible: root.showFps
-        fixedWidth: root.showFps ? Math.round(75 * root.fontScale) : 0
+        visible: root.showFps || root.underFullscreen
+        fixedWidth: (root.showFps || root.underFullscreen) ? Math.round(75 * root.fontScale) : 0
         fontSize: root.metricFont
       }
     }

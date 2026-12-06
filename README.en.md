@@ -18,7 +18,7 @@ Two independent widgets for the Omarchy bar: **a global row in the top-right, a 
 - **Configurable display**: right-click either row to choose which items each row shows, plus gap, font size, UI refresh interval and left/right dock.
 - **Network**: system-wide receive / transmit rate. Per-process network is not available without root/eBPF; see below.
 - **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
-- **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input.
+- **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input, and it always keeps FPS even if FPS is hidden in the bar settings.
 - **Yellow warnings**: any metric above its threshold gets a yellow background.
 - **Low overhead**: the daemon reads `/proc`, DRM fdinfo, hwmon and Hyprland IPC directly; no per-tick shell polling. Full `/proc` GPU discovery runs rarely, temperatures are cached for a second, and the daemon measures around 1% of one core.
 
@@ -103,7 +103,7 @@ Right-click the global or focus row to open the shared settings menu:
 ![Display settings](docs/settings.png)
 
 - **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
-- **Focus row items**: CPU, GPU, network and FPS, each toggleable.
+- **Focus row items**: CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
 - **Gap**: 0–24 px, applied to both rows.
 - **Font size**: 9–16 px; when unset, follows the bar font (`Style.font.body`, currently 14 px).
 - **UI refresh**: 250–10000 ms; controls how often the plugin reads `state.json`. The daemon still samples at 500 ms.
@@ -162,7 +162,7 @@ Thresholds live in the plugin entry in `~/.config/omarchy/shell.json` and hot-re
 
 ### Fullscreen
 
-A fullscreen window normally covers the bar. The focus plugin then shows only the focus row in a small top-right overlay on its own `WlrLayer.Overlay` surface; the global row is hidden. It reserves no space and takes no input, and disappears when fullscreen ends.
+A fullscreen window normally covers the bar. The focus plugin then shows only the focus row in a small top-right overlay on its own `WlrLayer.Overlay` surface; the global row is hidden. FPS is always kept, even if it is hidden in the bar settings. It reserves no space and takes no input, and disappears when fullscreen ends.
 
 ![Fullscreen overlay](docs/fullscreen.png)
 

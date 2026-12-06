@@ -61,7 +61,7 @@
 - 左键任意一行由整机插件打开系统概览；右键打开共享设置菜单。焦点插件的左/右键通过 `omarchy-shell seedcm.system-fps-show-global openInfo/openSettings` 转发。
 - 网络只有整机口径；焦点行显示的也是整机网络，因为内核没有通用的逐进程网络字节计数。
 - 阈值从各自 shell.json 的插件条目读取（整机：`warnCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnNetMBps`；焦点：`warnProcessCpu`、`warnGpu`、`warnTemp`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
-- 全屏时 bar 窗口被盖住，焦点插件额外创建一个 `WlrLayer.Overlay` 的 `PanelWindow`，只显示焦点行；不占栏位、不抢输入。
+- 全屏时 bar 窗口被盖住，焦点插件额外创建一个 Overlay 的 PanelWindow，只显示焦点行；FPS 始终包含，即使栏上隐藏了 FPS；不占栏位、不抢输入。
 
 ## State JSON
 
