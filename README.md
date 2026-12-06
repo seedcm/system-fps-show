@@ -24,7 +24,7 @@
 
 ## 安装
 
-要求：Omarchy（Hyprland + Omarchy shell）、Python 3.10+、gcc、make。全部安装在当前用户目录，不需要 sudo。
+要求：Omarchy（Hyprland + Omarchy shell）、Python 3.10+、gcc、make、iproute2（焦点行的逐进程 TCP 统计使用 ss）。全部安装在当前用户目录，不需要 sudo。
 
 ```bash
 git clone https://github.com/seedcm/system-fps-show.git

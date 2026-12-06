@@ -142,7 +142,7 @@ BarWidget {
   readonly property int metricFont: Math.round(currentFont)
   readonly property int focusRowHeight: Math.max(12, Math.min(barSize - 2, Math.round(currentFont * 1.3)))
   readonly property int metricHeight: focusRowHeight
-  readonly property real gapPx: Math.max(0, Math.min(24, Number(root.setting("gap", 6)) || 0))
+  readonly property real gapPx: Math.max(0, Math.min(24, Number(root.setting("gap", 4)) || 0))
   readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(Number(root.setting("refreshMs", 1000)) || 1000)))
 
   function settingBool(key) {
@@ -929,34 +929,34 @@ BarWidget {
         metricKey: "focusName"; text: root.focusProcNameText()
         bold: true
         visible: root.showName
-        fixedWidth: root.showName ? Math.round(135 * root.fontScale) : 0
+        fixedWidth: root.showName ? Math.round(131 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
         metricKey: "focusPid"; text: root.focusPidText()
         visible: root.showPid
-        fixedWidth: root.showPid ? Math.round(60 * root.fontScale) : 0
+        fixedWidth: root.showPid ? Math.round(72 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
         metricKey: "focusCpu"; text: root.focusCpuText()
         warning: root.warnFocusCpu
         visible: root.showCpu
-        fixedWidth: root.showCpu ? Math.round(120 * root.fontScale) : 0
+        fixedWidth: root.showCpu ? Math.round(89 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
         metricKey: "focusGpu"; text: root.focusGpuText()
         warning: root.warnFocusGpu
         visible: root.showGpu
-        fixedWidth: root.showGpu ? Math.round(120 * root.fontScale) : 0
+        fixedWidth: root.showGpu ? Math.round(80 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
         metricKey: "focusNet"; text: root.focusNetText()
         warning: root.warnFocusNet
         visible: root.showNet
-        fixedWidth: root.showNet ? Math.round(180 * root.fontScale) : 0
+        fixedWidth: root.showNet ? Math.round(147 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
@@ -965,7 +965,7 @@ BarWidget {
         foreground: Commons.Color.accent
         bold: true
         visible: root.showFps || root.underFullscreen
-        fixedWidth: (root.showFps || root.underFullscreen) ? Math.round(75 * root.fontScale) : 0
+        fixedWidth: (root.showFps || root.underFullscreen) ? Math.round(47 * root.fontScale) : 0
         fontSize: root.metricFont
       }
     }

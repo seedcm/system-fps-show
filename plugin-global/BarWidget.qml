@@ -134,7 +134,7 @@ BarWidget {
   readonly property real fontScale: currentFont / 14
   readonly property int metricFont: Math.round(currentFont)
   readonly property int metricHeight: Math.max(12, Math.min(barSize - 2, Math.round(currentFont * 1.3)))
-  readonly property real gapPx: Math.max(0, Math.min(24, entryNumber(globalEntry, "gap", 6)))
+  readonly property real gapPx: Math.max(0, Math.min(24, entryNumber(globalEntry, "gap", 4)))
   readonly property int refreshMs: Math.max(250, Math.min(10000, Math.round(entryNumber(globalEntry, "refreshMs", 1000))))
 
   readonly property color uiFg: root.bar ? root.bar.foreground : Commons.Color.foreground
@@ -308,7 +308,7 @@ BarWidget {
   }
 
   function rowGap(section) {
-    return Math.max(0, Math.min(24, Math.round(rowNumber(section, "gap", 6))))
+    return Math.max(0, Math.min(24, Math.round(rowNumber(section, "gap", 4))))
   }
 
   function rowRefresh(section) {
@@ -635,12 +635,12 @@ BarWidget {
     visible: !root.merged && root.rowVisible
     spacing: root.gapPx
 
-    BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
-    BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(80 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(80 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(139 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(116 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(147 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
+    BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(131 * root.fontScale); foreground: root.uiFg; fontSize: root.metricFont }
   }
 
   Item {
@@ -657,12 +657,12 @@ BarWidget {
       height: root.mergedRowHeight
       spacing: root.rowGap("global")
 
-      BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(75 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(120 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(150 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(130 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalCpu"; text: root.globalCpuText(); warning: root.warnGlobalCpu; visible: root.showCpu; fixedWidth: Math.round(80 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalGpu"; text: root.globalGpuText(); warning: root.warnGlobalGpu; visible: root.showGpu; fixedWidth: Math.round(80 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalDisk"; text: root.globalDiskText(); warning: root.warnGlobalDisk; visible: root.showDisk; fixedWidth: Math.round(139 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalMem"; text: root.globalMemText(); warning: root.warnGlobalMem; visible: root.showMem; fixedWidth: Math.round(116 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalNet"; text: root.globalNetText(); warning: root.warnGlobalNet; visible: root.showNet; fixedWidth: Math.round(147 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "globalRes"; text: root.globalResText(); visible: root.showRes; fixedWidth: Math.round(131 * root.mergedGlobalScale); foreground: root.uiFg; fontSize: root.mergedGlobalFont; rowHeight: root.mergedRowHeight }
     }
 
     Row {
@@ -672,12 +672,12 @@ BarWidget {
       height: root.mergedRowHeight
       spacing: root.rowGap("focus")
 
-      BarMetric { metricKey: "focusName"; text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(135 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusPid"; text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(60 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusCpu"; text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusGpu"; text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(120 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusNet"; text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(180 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusFps"; text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(75 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusName"; text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(131 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusPid"; text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(72 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusCpu"; text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(89 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusGpu"; text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(80 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusNet"; text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(147 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusFps"; text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(47 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
     }
   }
 

@@ -25,7 +25,7 @@ Two independent widgets for the Omarchy bar: **a global row in the top-right, a 
 
 ## Requirements
 
-Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc and make. Everything installs under the current user; no sudo.
+Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc, make and iproute2 (ss is used for per-process TCP in the focus row). Everything installs under the current user; no sudo.
 
 ```bash
 git clone https://github.com/seedcm/system-fps-show.git
