@@ -84,17 +84,55 @@ def children(pid: int) -> list[int]:
     return [int(item) for item in text.split() if item.isdigit()]
 
 
+def _parent_of(pid: int) -> int | None:
+    try:
+        with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return None
+    # The comm field is parenthesised and may contain spaces or parentheses.
+    end = text.rfind(")")
+    if end < 0:
+        return None
+    fields = text[end + 2 :].split()
+    if len(fields) < 2:
+        return None
+    try:
+        return int(fields[1])
+    except ValueError:
+        return None
+
+
 def subtree(pid: int, max_pids: int = 512) -> list[int]:
-    """The window pid plus every descendant, breadth first."""
+    """The window pid plus every descendant, breadth first.
+
+    /proc/<pid>/task/<pid>/children can omit children that were reparented
+    or that live behind a sandbox (Steam's network process is one example).
+    Build the parent relation from every /proc/<pid>/stat instead, so the
+    focused process tree is complete regardless of how it was spawned.
+    """
     if pid <= 0:
         return []
+    children_by_parent: dict[int, list[int]] = {}
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        entries = []
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        child = int(entry)
+        parent = _parent_of(child)
+        if parent is not None:
+            children_by_parent.setdefault(parent, []).append(child)
+
     found: list[int] = []
     queue = [pid]
     queued = {pid}
     while queue and len(found) < max_pids:
         current = queue.pop(0)
         found.append(current)
-        for child in children(current):
+        for child in sorted(children_by_parent.get(current, ())):
             if child not in queued:
                 queued.add(child)
                 queue.append(child)

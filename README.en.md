@@ -212,6 +212,8 @@ The focus row does not use the system-wide number. It reads TCP socket `bytes_se
 
 Limitation: UDP / QUIC has no per-process byte counter here; TCP is covered. A socket shared by several processes is counted once under the first PID.
 
+The focused process tree is built from the PPid relation in `/proc/*/stat`, not `/proc/<pid>/children`, so sandboxed network children such as Steam's steamwebhelper network service are included.
+
 ### Game FPS: Steam launch options
 
 The system does not expose “frames presented by this window” generally, so the probe must be loaded at launch time.

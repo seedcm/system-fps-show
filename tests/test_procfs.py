@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import unittest
 
 from system_fps_show import procfs
@@ -17,6 +18,15 @@ class ProcfsTest(unittest.TestCase):
     def test_subtree_contains_self(self) -> None:
         pids = procfs.subtree(os.getpid())
         self.assertIn(os.getpid(), pids)
+
+    def test_subtree_contains_child(self) -> None:
+        child = subprocess.Popen(["sleep", "30"])
+        try:
+            pids = procfs.subtree(os.getpid())
+            self.assertIn(child.pid, pids)
+        finally:
+            child.terminate()
+            child.wait(timeout=5)
 
     def test_process_info(self) -> None:
         info = procfs.process_info(os.getpid())
