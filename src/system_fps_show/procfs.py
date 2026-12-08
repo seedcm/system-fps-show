@@ -90,7 +90,6 @@ def _parent_of(pid: int) -> int | None:
             text = handle.read()
     except OSError:
         return None
-    # The comm field is parenthesised and may contain spaces or parentheses.
     end = text.rfind(")")
     if end < 0:
         return None
@@ -103,32 +102,39 @@ def _parent_of(pid: int) -> int | None:
         return None
 
 
-def subtree(pid: int, max_pids: int = 512) -> list[int]:
-    """The window pid plus every descendant, breadth first.
-
-    /proc/<pid>/task/<pid>/children can omit children that were reparented
-    or that live behind a sandbox (Steam's network process is one example).
-    Build the parent relation from every /proc/<pid>/stat instead, so the
-    focused process tree is complete regardless of how it was spawned.
-    """
-    if pid <= 0:
-        return []
-    children_by_parent: dict[int, list[int]] = {}
+def _process_parents() -> dict[int, int]:
+    parents: dict[int, int] = {}
     try:
         entries = os.listdir("/proc")
     except OSError:
-        entries = []
+        return parents
     for entry in entries:
         if not entry.isdigit():
             continue
         child = int(entry)
         parent = _parent_of(child)
         if parent is not None:
-            children_by_parent.setdefault(parent, []).append(child)
+            parents[child] = parent
+    return parents
 
+
+def _identity(pid: int) -> str:
+    try:
+        return os.readlink(f"/proc/{pid}/exe")
+    except OSError:
+        try:
+            with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as handle:
+                return handle.read().strip()
+        except OSError:
+            return ""
+
+
+def _descendants(
+    root: int, children_by_parent: dict[int, list[int]], max_pids: int
+) -> list[int]:
     found: list[int] = []
-    queue = [pid]
-    queued = {pid}
+    queue = [root]
+    queued = {root}
     while queue and len(found) < max_pids:
         current = queue.pop(0)
         found.append(current)
@@ -137,6 +143,47 @@ def subtree(pid: int, max_pids: int = 512) -> list[int]:
                 queued.add(child)
                 queue.append(child)
     return found
+
+
+def subtree(pid: int, max_pids: int = 512) -> list[int]:
+    """The window pid plus every descendant, breadth first."""
+    if pid <= 0:
+        return []
+    parents = _process_parents()
+    children_by_parent: dict[int, list[int]] = {}
+    for child, parent in parents.items():
+        children_by_parent.setdefault(parent, []).append(child)
+    return _descendants(pid, children_by_parent, max_pids)
+
+
+def related(pid: int, max_pids: int = 512) -> list[int]:
+    """Processes associated with a window process.
+
+    Walk up through parents while they run the same executable (browser
+    renderer -> zygote -> browser, Electron helper -> main app), then take
+    every descendant of that application root. This includes helper/sibling
+    processes such as Chromium's network service and Steam's sandboxed
+    steamwebhelper network process.
+    """
+    if pid <= 0:
+        return []
+    parents = _process_parents()
+    identity = _identity(pid)
+    root = pid
+    seen = {root}
+    while True:
+        parent = parents.get(root)
+        if parent is None or parent <= 1 or parent in seen:
+            break
+        if not identity or _identity(parent) != identity:
+            break
+        root = parent
+        seen.add(root)
+
+    children_by_parent: dict[int, list[int]] = {}
+    for child, parent in parents.items():
+        children_by_parent.setdefault(parent, []).append(child)
+    return _descendants(root, children_by_parent, max_pids)
 
 
 def process_name(pid: int) -> str:

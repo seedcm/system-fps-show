@@ -70,6 +70,14 @@ def parse_ss_tcp(text: str) -> dict[int, tuple[int, int, int]]:
     return totals
 
 
+def _process_name(pid: int) -> str:
+    try:
+        with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as handle:
+            return handle.read().strip()
+    except OSError:
+        return ""
+
+
 class ProcessNetworkMeter:
     """Rates for a focused PID subtree, using ss TCP byte deltas."""
 
@@ -128,12 +136,23 @@ class ProcessNetworkMeter:
                 "source": "ss",
                 "available": self._available,
                 "sockets": 0,
+                "network_pids": [],
+                "processes": [],
             }
         if not self._last_scan_ns or now_ns - self._last_scan_ns >= self.interval_ns:
             self._scan(now_ns)
         rx = sum(self._rates.get(pid, (0.0, 0.0))[0] for pid in pids)
         tx = sum(self._rates.get(pid, (0.0, 0.0))[1] for pid in pids)
         sockets = sum(self._sockets.get(pid, 0) for pid in pids)
+        network_pids = sorted(pid for pid in pids if self._sockets.get(pid, 0) > 0)
+        processes = [
+            {
+                "pid": pid,
+                "name": _process_name(pid),
+                "sockets": self._sockets.get(pid, 0),
+            }
+            for pid in network_pids[:8]
+        ]
         return {
             "rx_bps": round(rx, 1),
             "tx_bps": round(tx, 1),
@@ -141,4 +160,6 @@ class ProcessNetworkMeter:
             "source": "ss",
             "available": self._available,
             "sockets": sockets,
+            "network_pids": network_pids[:16],
+            "processes": processes,
         }

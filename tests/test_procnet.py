@@ -31,6 +31,9 @@ class ProcNetTest(unittest.TestCase):
         self.assertEqual(result["sockets"], 2)
         self.assertEqual(result["rx_bps"], 100.0)
         self.assertEqual(result["tx_bps"], 50.0)
+        self.assertEqual(result["network_pids"], [4242])
+        self.assertEqual(len(result["processes"]), 1)
+        self.assertEqual(result["processes"][0]["pid"], 4242)
 
 
 if __name__ == "__main__":

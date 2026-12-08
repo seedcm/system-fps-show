@@ -211,7 +211,7 @@ omarchy bar set seedcm.system-fps-show warnFps 30
 
 限制：UDP / QUIC 没有可用的逐进程字节计数，当前只覆盖 TCP；共享同一 socket 的多进程也只会在首个 PID 上计入一次。
 
-焦点进程树通过 `/proc/*/stat` 的 PPid 关系构建，而不是 `/proc/<pid>/children`，因此 Steam 这类沙箱内的网络子进程（如 steamwebhelper 的 network service）也会被纳入统计。
+关联规则：从窗口 PID 出发，沿相同可执行文件的父进程上溯到应用根进程，再收集它的全部后代；从 `ss -tinp` 里找出这些进程中真正持有 TCP socket 的 PID，只汇总这些网络进程。这样 Chromium 的 renderer/sibling network service、Steam 的沙箱网络进程都能覆盖。进程树使用 `/proc/*/stat` 的 PPid 关系，而不是 `/proc/<pid>/children`。
 
 ### 游戏 FPS：Steam 启动项
 

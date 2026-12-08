@@ -207,6 +207,14 @@ BarWidget {
     return "󰟽 " + value + tempSuffix(globalGpuTemp)
   }
 
+  function networkProcessList() {
+    var list = netProcess.processes || []
+    var parts = []
+    for (var i = 0; i < list.length; i++)
+      parts.push(String(list[i].name || "?") + "(" + String(list[i].pid) + ", " + String(list[i].sockets || 0) + " sockets)")
+    return parts.join(", ")
+  }
+
   function focusNetText() {
     if (netProcess.available !== true || Number(netProcess.sockets || 0) <= 0)
       return "󰛳 --"
@@ -490,6 +498,7 @@ BarWidget {
         lines.push(String(interfaces[n].name) + "  ↓ " + rateShort(interfaces[n].rx_bps) + "  ↑ " + rateShort(interfaces[n].tx_bps))
       lines.push("focus TCP ↓ " + rateShort(netProcess.rx_bps) + "  ↑ " + rateShort(netProcess.tx_bps)
         + "  sockets " + fmt(netProcess.sockets, 0))
+      if (root.networkProcessList()) lines.push("network processes " + root.networkProcessList())
     } else if (infoKey === "globalRes") {
       lines.push(disp ? String(disp.width) + "×" + String(disp.height) + " @ " + fmt(disp.refresh_hz, 0) + " Hz" : "—")
       lines.push("monitor " + String(disp ? (disp.name || "—") : "—") + "  scale " + fmt(disp ? disp.scale : null, 2))
@@ -514,6 +523,7 @@ BarWidget {
       } else {
         lines.push("TCP ↓ " + rateShort(netProcess.rx_bps) + "  ↑ " + rateShort(netProcess.tx_bps)
           + "  sockets " + fmt(netProcess.sockets, 0))
+        if (root.networkProcessList()) lines.push("network processes " + root.networkProcessList())
         lines.push("process TCP only · source ss · UDP is not counted")
       }
     } else if (infoKey === "focusFps") {

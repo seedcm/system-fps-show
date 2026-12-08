@@ -464,7 +464,12 @@ BarWidget {
     if (!fresh) return ""
     if (netProcess.available !== true) return "ss unavailable"
     if (Number(netProcess.sockets || 0) <= 0) return "no focused TCP sockets"
+    var list = netProcess.processes || []
+    var names = []
+    for (var i = 0; i < list.length; i++)
+      names.push(String(list[i].name || "?") + "(" + String(list[i].pid) + ", " + String(list[i].sockets || 0) + " sockets)")
     return "TCP sockets " + String(netProcess.sockets) + " · source ss"
+      + (names.length ? " · " + names.join(", ") : "")
   }
 
   function displayDetail() {

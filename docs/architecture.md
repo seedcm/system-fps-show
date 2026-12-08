@@ -44,7 +44,7 @@
 | 文件 | 职责 |
 | --- | --- |
 | `hyprland.py` | AF_UNIX 命令 socket、窗口/显示器缓存 |
-| `procfs.py` | `/proc` 解析、基于 PPid 全量构建进程树、CPU/磁盘/内存/网络增量计量 |
+| `procfs.py` | `/proc` 解析、同可执行文件上溯到应用根 + PPid 全量后代（related）、CPU/磁盘/内存/网络增量计量 |
 | `procnet.py` | `ss -tinp` TCP socket 字节按焦点 PID 汇总与速率 |
 | `gpu.py` | DRM fdinfo 每进程 GPU 时间、NVIDIA pmon 线程、适配器发现 |
 | `thermal.py` | hwmon 温度、cpufreq / GPU 频率、NVMe / SATA 硬盘温度 |

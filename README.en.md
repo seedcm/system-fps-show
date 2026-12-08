@@ -212,7 +212,7 @@ The focus row does not use the system-wide number. It reads TCP socket `bytes_se
 
 Limitation: UDP / QUIC has no per-process byte counter here; TCP is covered. A socket shared by several processes is counted once under the first PID.
 
-The focused process tree is built from the PPid relation in `/proc/*/stat`, not `/proc/<pid>/children`, so sandboxed network children such as Steam's steamwebhelper network service are included.
+Association rule: start at the window PID, ascend through parents running the same executable to the application root, then collect all its descendants. Intersect that set with the PIDs that own TCP sockets in `ss -tinp`; only those network processes are summed. This covers Chromium renderer/sibling network services and Steam's sandboxed network process. The tree is built from PPid in `/proc/*/stat`, not `/proc/<pid>/children`.
 
 ### Game FPS: Steam launch options
 

@@ -28,6 +28,15 @@ class ProcfsTest(unittest.TestCase):
             child.terminate()
             child.wait(timeout=5)
 
+    def test_related_contains_child(self) -> None:
+        child = subprocess.Popen(["sleep", "30"])
+        try:
+            pids = procfs.related(os.getpid())
+            self.assertIn(child.pid, pids)
+        finally:
+            child.terminate()
+            child.wait(timeout=5)
+
     def test_process_info(self) -> None:
         info = procfs.process_info(os.getpid())
         self.assertIsNotNone(info)
