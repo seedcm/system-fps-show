@@ -123,7 +123,7 @@ class Collector:
         process_info = None
         if window_pid > 0:
             pids = (
-                procfs.related(window_pid)
+                procfs.related(window_pid, window=window)
                 if self.config.process_subtree
                 else [window_pid]
             )

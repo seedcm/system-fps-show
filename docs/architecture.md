@@ -62,7 +62,7 @@
 - 各列使用固定宽度（随字号按比例缩放），默认字号为 `Style.font.body`，与菜单栏一致；数值变化不会引起布局抖动，两个插件互不挤压。
 - 显示设置按行独立写在各自 shell.json 条目：`showCpu` / `showGpu` / `showDisk` / `showMem` / `showNet` / `showRes`（整机）或 `showCpu` / `showGpu` / `showNet` / `showFps`（焦点），以及每行独立的 `gap`、`fontSize`、`refreshMs`。设置菜单通过 `omarchy bar set` 写入；停靠通过 `omarchy bar move` 调整。
 - 左键任意一行由整机插件打开系统概览；右键打开共享设置菜单。焦点插件的左/右键通过 `omarchy-shell seedcm.system-fps-show-global openInfo/openSettings` 转发。
-- 整机网络来自 `/proc/net/dev`；焦点行网络来自 `ss -tinp` 的 TCP socket `bytes_sent/bytes_received`，只汇总焦点进程树，不使用整机数字。UDP/QUIC 暂不覆盖，无 TCP socket 时显示 `--`。
+- 整机网络来自 `/proc/net/dev`；焦点行网络来自 `ss -tinp` 的 TCP socket `bytes_sent/bytes_received`，只汇总焦点进程树，不使用整机数字。UDP/QUIC 暂不覆盖，无 TCP socket 时显示 `--`。 QEMU 用户态网络通过域名匹配 `-name guest=*` 关联 qemu 进程；TAP/bridge 后端没有 host socket，无法按进程统计。
 - 阈值从各自 shell.json 的插件条目读取（整机：`warnCpu`、`warnGpu`、`warnMem`、`warnTemp`、`warnDisk`、`warnNetMBps`；焦点：`warnProcessCpu`、`warnGpu`、`warnTemp`、`warnNetMBps`、`warnFps`），超过时由 QML 给对应数值块加黄色背景，后端不参与告警判定。
 - 全屏时 bar 窗口被盖住，焦点插件额外创建一个 Overlay 的 PanelWindow，只显示焦点行；FPS 始终包含，即使栏上隐藏了 FPS；不占栏位、不抢输入。
 

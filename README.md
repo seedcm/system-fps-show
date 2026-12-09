@@ -213,6 +213,8 @@ omarchy bar set seedcm.system-fps-show warnFps 30
 
 关联规则：从窗口 PID 出发，沿相同可执行文件的父进程上溯到应用根进程，再收集它的全部后代；从 `ss -tinp` 里找出这些进程中真正持有 TCP socket 的 PID，只汇总这些网络进程。这样 Chromium 的 renderer/sibling network service、Steam 的沙箱网络进程都能覆盖。进程树使用 `/proc/*/stat` 的 PPid 关系，而不是 `/proc/<pid>/children`。
 
+虚拟机窗口（`virt-manager` / `virt-viewer` / `remote-viewer`）会从标题取域名，匹配 QEMU 的 `-name guest=<domain>`，把对应 `qemu-system-*` 进程及其网络 socket 一并纳入。QEMU 使用 user-mode networking 时，guest 的 TCP 连接会以 QEMU 的 host socket 出现；TAP/bridge 等不使用 host socket 的后端无法按此统计。
+
 ### 游戏 FPS：Steam 启动项
 
 系统没有“某个窗口现在多少帧”的通用接口，探针需要在游戏启动时装载：

@@ -214,6 +214,8 @@ Limitation: UDP / QUIC has no per-process byte counter here; TCP is covered. A s
 
 Association rule: start at the window PID, ascend through parents running the same executable to the application root, then collect all its descendants. Intersect that set with the PIDs that own TCP sockets in `ss -tinp`; only those network processes are summed. This covers Chromium renderer/sibling network services and Steam's sandboxed network process. The tree is built from PPid in `/proc/*/stat`, not `/proc/<pid>/children`.
 
+Virtual-machine windows (`virt-manager` / `virt-viewer` / `remote-viewer`) use the domain from the title to match QEMU `-name guest=<domain>`, adding the matching `qemu-system-*` process and its network sockets. With QEMU user-mode networking, guest TCP connections appear as QEMU host sockets; TAP/bridge backends without host sockets cannot be counted this way.
+
 ### Game FPS: Steam launch options
 
 The system does not expose “frames presented by this window” generally, so the probe must be loaded at launch time.

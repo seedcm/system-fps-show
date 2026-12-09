@@ -156,7 +156,62 @@ def subtree(pid: int, max_pids: int = 512) -> list[int]:
     return _descendants(pid, children_by_parent, max_pids)
 
 
-def related(pid: int, max_pids: int = 512) -> list[int]:
+_VM_CLASSES = ("virt-manager", "virt-viewer", "remote-viewer")
+
+
+def _read_cmdline(pid: int) -> list[str]:
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as handle:
+            raw = handle.read()
+    except OSError:
+        return []
+    return [part.decode("utf-8", "replace") for part in raw.split(b"\x00") if part]
+
+
+def _qemu_guest_name(pid: int) -> str:
+    args = _read_cmdline(pid)
+    for index, arg in enumerate(args):
+        if arg != "-name" or index + 1 >= len(args):
+            continue
+        value = args[index + 1]
+        if value.startswith("guest="):
+            value = value[len("guest="):]
+        return value.split(",", 1)[0]
+    return ""
+
+
+def _vm_backend_pids(window: dict | None) -> list[int]:
+    if not window:
+        return []
+    klass = str(window.get("class", "")).lower()
+    if not any(name in klass for name in _VM_CLASSES):
+        return []
+    title = str(window.get("title", "")).strip()
+    domain = title.split(" - ", 1)[0].strip()
+    if not domain:
+        return []
+    found: list[int] = []
+    try:
+        entries = os.listdir("/proc")
+    except OSError:
+        return []
+    for entry in entries:
+        if not entry.isdigit():
+            continue
+        pid = int(entry)
+        try:
+            with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as handle:
+                comm = handle.read().strip()
+        except OSError:
+            continue
+        if not comm.startswith("qemu-system"):
+            continue
+        if _qemu_guest_name(pid) == domain:
+            found.append(pid)
+    return found
+
+
+def related(pid: int, max_pids: int = 512, window: dict | None = None) -> list[int]:
     """Processes associated with a window process.
 
     Walk up through parents while they run the same executable (browser
@@ -183,7 +238,14 @@ def related(pid: int, max_pids: int = 512) -> list[int]:
     children_by_parent: dict[int, list[int]] = {}
     for child, parent in parents.items():
         children_by_parent.setdefault(parent, []).append(child)
-    return _descendants(root, children_by_parent, max_pids)
+    found = _descendants(root, children_by_parent, max_pids)
+    for backend in _vm_backend_pids(window):
+        for child in _descendants(backend, children_by_parent, max_pids):
+            if child not in found:
+                found.append(child)
+                if len(found) >= max_pids:
+                    break
+    return found
 
 
 def process_name(pid: int) -> str:

@@ -37,6 +37,12 @@ class ProcfsTest(unittest.TestCase):
             child.terminate()
             child.wait(timeout=5)
 
+    def test_vm_backend_ignores_regular_window(self) -> None:
+        self.assertEqual(
+            procfs._vm_backend_pids({"class": "foot", "title": "term"}),
+            [],
+        )
+
     def test_process_info(self) -> None:
         info = procfs.process_info(os.getpid())
         self.assertIsNotNone(info)
