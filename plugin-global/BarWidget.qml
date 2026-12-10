@@ -1279,7 +1279,7 @@ BarWidget {
         y: Style.space(12)
         width: parent.width - Style.space(24)
         spacing: Style.space(7)
-  
+
         Text {
           textFormat: Text.PlainText
           text: strings.t("overview")
@@ -1288,7 +1288,7 @@ BarWidget {
           font.pixelSize: Style.font.subtitle
           font.bold: true
         }
-  
+
         InfoLine {
           label: strings.t("cpu")
           value: root.fmt(cpu.system_percent, 1) + "%  " + root.fmt(cpu.temperature_c, 0) + "°C"
@@ -1316,7 +1316,7 @@ BarWidget {
           label: strings.t("resolution")
           value: disp ? String(disp.width) + "×" + String(disp.height) + " @ " + root.fmt(disp.refresh_hz, 0) + " Hz" : "—"
         }
-  
+
         Rectangle {
           visible: root.infoKey !== ""
         width: parent.width - Style.space(24)
@@ -1325,13 +1325,13 @@ BarWidget {
           color: Qt.rgba(0.11, 0.12, 0.15, 0.96)
           border.color: Commons.Color.accent
           border.width: 1
-  
+
           Column {
             id: detailColumn
             width: parent.width - Style.space(16)
             anchors.centerIn: parent
             spacing: Style.space(4)
-  
+
             Text {
               textFormat: Text.PlainText
         width: parent.width - Style.space(24)
@@ -1341,7 +1341,7 @@ BarWidget {
               font.pixelSize: Style.font.body
               font.bold: true
             }
-  
+
             Text {
               textFormat: Text.PlainText
         width: parent.width - Style.space(24)
@@ -1353,7 +1353,7 @@ BarWidget {
             }
           }
         }
-  
+
         Text {
           textFormat: Text.PlainText
         width: parent.width - Style.space(24)
@@ -1363,7 +1363,7 @@ BarWidget {
           font.family: root.uiFont
           font.pixelSize: Style.font.caption
         }
-  
+
         Text {
           textFormat: Text.PlainText
         width: parent.width - Style.space(24)
