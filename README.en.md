@@ -176,6 +176,8 @@ Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-s
 Focus CPU percent is `used core equivalents / total cores`: `7.1/22 32.3%` means 7.1 cores, 32.3% of a 22-core machine. The `710%` core-sum figure is shown only for context; `warnProcessCpu` uses the 0–100 normalized percentage.
 
 The focus CPU block shows `core equivalent / total cores + process percent`, for example `12/22 1200%` means 12 cores used and 1200% process CPU. Clicking CPU detail lists each core's system utilization. The focus GPU block shows `focus GPU% / global GPU%`.
+
+CPU temperature is the `coretemp` `Package id 0` package sensor and is device-wide, not a per-process temperature. A focused process can be idle while background work keeps the package hot; the detail view labels the sensor.
 | `warnGpu` | 90 | both | system GPU % or focused process GPU % |
 | `warnMem` | 90 | global | system memory used % |
 | `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |

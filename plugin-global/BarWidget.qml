@@ -488,7 +488,8 @@ BarWidget {
   function detailText() {
     var lines = []
     if (infoKey === "globalCpu") {
-      lines.push("system " + fmt(cpu.system_percent, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C  "
+      lines.push("system " + fmt(cpu.system_percent, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C ("
+        + String(cpu.temperature_label || "package") + ")  "
         + fmt(cpu.frequency_mhz, 0) + " MHz  " + fmt(cpu.cores, 0) + " cores")
       if (cpu.load) lines.push("load " + cpu.load.join(" / "))
       lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
@@ -543,7 +544,8 @@ BarWidget {
     } else if (infoKey === "focusCpu") {
       lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
         + " cores  " + fmt(focusCpuPercent, 1) + "%  ("
-        + fmt(focusCpuValue, 1) + "% core sum)  " + fmt(cpu.temperature_c, 0) + "°C"
+        + fmt(focusCpuValue, 1) + "% core sum)  " + fmt(cpu.temperature_c, 0) + "°C ("
+        + String(cpu.temperature_label || "package") + ")"
         + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
       if (root.corePercentText()) {
         lines.push("system cores:")

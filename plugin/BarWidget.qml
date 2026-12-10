@@ -311,7 +311,7 @@ BarWidget {
         + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores")
         + ", " + fmt(cpu.process_percent, 0) + "% " + strings.t("coreSum") + ")")
     if (!hasFps && fps.hint === "launch_probe") parts.push(strings.t("fpsLaunchHint"))
-    if (isNum(cpu.temperature_c)) parts.push("CPU " + fmt(cpu.temperature_c, 0) + "°C")
+    if (isNum(cpu.temperature_c)) parts.push("CPU package " + fmt(cpu.temperature_c, 0) + "°C")
     if (isNum(gpu.process_percent))
       parts.push("GPU focus " + fmt(gpu.process_percent, 0) + "% / global "
         + (globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"))
@@ -370,7 +370,7 @@ BarWidget {
       parts.push("focus " + fmt(cpuPercentNormalized, 1) + "% ("
         + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores")
         + ", " + fmt(cpu.process_percent, 0) + "% " + strings.t("coreSum") + ")")
-    if (isNum(cpu.temperature_c)) parts.push(fmt(cpu.temperature_c, 0) + "°C")
+    if (isNum(cpu.temperature_c)) parts.push(fmt(cpu.temperature_c, 0) + "°C (" + String(cpu.temperature_label || "package") + ")")
     if (isNum(cpu.frequency_max_mhz)) parts.push(mhzText(cpu.frequency_max_mhz))
     if (isNum(cpu.frequency_cap_mhz)) parts.push("max " + mhzText(cpu.frequency_cap_mhz))
     return parts.join(" · ")
