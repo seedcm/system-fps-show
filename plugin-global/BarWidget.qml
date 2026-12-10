@@ -17,6 +17,14 @@ BarWidget {
   property bool infoOpen: false
   property bool settingsOpen: false
   property bool shortcutHelpOpen: false
+  property int panelColumn: 0
+  property int panelFocusIndex: 0
+  property int panelGlobalIndex: 0
+  property int panelViewIndex: 0
+  property bool panelEditing: false
+  property real infoX: 0
+  property real infoY: 0
+  readonly property string appVersion: hasSnapshot && snapshot.app ? String(snapshot.app.version || "") : ""
   property int shortcutSelection: 0
   property var panelModel: []
   property int settingsSelection: 0
@@ -240,7 +248,7 @@ BarWidget {
     function action(key, label, command) {
       var run = function() { root.executeShortcut(command) }
       var noop = function() {}
-      rows.push({ key: key, label: label, state: strings.t("pressEnter"), left: noop, right: noop, activate: run })
+      rows.push({ key: key, label: label, state: strings.t("pressEnter"), left: noop, right: noop, activate: run, action: true })
     }
     action("1", strings.t("overview"), "overview")
     action("2", strings.t("globalInfo") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:globalCpu")
@@ -380,28 +388,59 @@ BarWidget {
     }
   }
 
+  function panelSelection(column) {
+    if (column === 0) return root.panelFocusIndex
+    if (column === 1) return root.panelGlobalIndex
+    return root.panelViewIndex
+  }
+
+  function panelSetSelection(column, value) {
+    var entries = root.panelEntries(column)
+    var index = Math.max(0, Math.min(Math.max(0, entries.length - 1), value))
+    if (column === 0) root.panelFocusIndex = index
+    else if (column === 1) root.panelGlobalIndex = index
+    else root.panelViewIndex = index
+  }
+
+  function panelSelectionEntry() {
+    var entries = root.panelEntries(root.panelColumn)
+    return entries[root.panelSelection(root.panelColumn)]
+  }
+
   function shortcutMove(dy) {
-    var count = root.panelEntries().length
-    if (!count) return
-    root.shortcutSelection = Math.max(0, Math.min(count - 1, root.shortcutSelection + dy))
+    if (root.panelEditing) return
+    root.panelSetSelection(root.panelColumn, root.panelSelection(root.panelColumn) + dy)
   }
 
   function shortcutAdjust(delta) {
-    var entries = root.panelEntries()
-    if (!entries.length) return
-    root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
-    var entry = entries[root.shortcutSelection]
+    if (!root.panelEditing) {
+      root.panelColumn = Math.max(0, Math.min(2, root.panelColumn + delta))
+      root.panelSetSelection(root.panelColumn, root.panelSelection(root.panelColumn))
+      return
+    }
+    var entry = root.panelSelectionEntry()
     if (!entry) return
     if (delta < 0) entry.left()
     else entry.right()
   }
 
-  function activateShortcutSelection() {
-    var entries = root.panelEntries()
-    if (!entries.length) return
-    root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
-    var entry = entries[root.shortcutSelection]
-    if (entry && entry.activate) entry.activate()
+  function panelConfirm() {
+    if (root.panelEditing) {
+      root.panelEditing = false
+      return
+    }
+    var entry = root.panelSelectionEntry()
+    if (!entry) return
+    if (entry.action) entry.activate()
+    else root.panelEditing = true
+  }
+
+  function panelEscape() {
+    if (root.panelEditing) {
+      root.panelEditing = false
+      return
+    }
+    root.exitShortcutHelp()
   }
 
   function networkProcessList() {
@@ -641,6 +680,11 @@ BarWidget {
     infoOpen = true
     settingsOpen = false
     leaveSettingsMode()
+    cursorProcess.running = true
+  }
+
+  function panelTitle() {
+    return "System Info" + (appVersion ? "  v" + appVersion : "")
   }
 
   function detailTitle() {
@@ -997,7 +1041,8 @@ BarWidget {
     function shortcutDown(): void { root.shortcutMove(1) }
     function shortcutLeft(): void { root.shortcutAdjust(-1) }
     function shortcutRight(): void { root.shortcutAdjust(1) }
-    function shortcutEnter(): void { root.activateShortcutSelection() }
+    function shortcutEnter(): void { root.panelConfirm() }
+    function shortcutEscape(): void { root.panelEscape() }
     function shortcutColumnNext(): void { root.panelSwitch(1) }
     function shortcutColumnPrev(): void { root.panelSwitch(-1) }
     function shortcutClose(): void { root.exitShortcutHelp() }
@@ -1179,115 +1224,158 @@ BarWidget {
   }
 
 
-  PopupCard {
-    id: infoCard
-    anchorItem: root
-    bar: root.bar
-    owner: root
-    open: root.infoOpen
-    margin: Style.space(12)
-    contentWidth: infoCard.fittedContentWidth(Style.space(390))
-    contentHeight: infoCard.fittedContentHeight(infoColumn.implicitHeight)
-
-    Column {
-      id: infoColumn
-      width: parent.width
-      spacing: Style.space(7)
-
-      Text {
-        textFormat: Text.PlainText
-        text: strings.t("overview")
-        color: root.uiFg
-        font.family: root.uiFont
-        font.pixelSize: Style.font.subtitle
-        font.bold: true
-      }
-
-      InfoLine {
-        label: strings.t("cpu")
-        value: root.fmt(cpu.system_percent, 1) + "%  " + root.fmt(cpu.temperature_c, 0) + "°C"
-          + "  " + root.fmt(cpu.frequency_max_mhz, 0) + " MHz"
-      }
-      InfoLine {
-        label: strings.t("gpu")
-        value: root.fmt(root.globalGpuPercent, 1) + "%  " + root.fmt(root.globalGpuTemp, 0) + "°C"
-      }
-      InfoLine {
-        label: strings.t("disk")
-        value: "R " + root.rateShort(disk.system_read_bps) + "  W " + root.rateShort(disk.system_write_bps)
-          + "  " + root.fmt(disk.busy_percent, 0) + "%  " + root.fmt(disk.temperature_c, 0) + "°C"
-      }
-      InfoLine {
-        label: strings.t("memory")
-        value: root.bytesShort(mem.system_used_bytes) + " / " + root.bytesShort(mem.system_total_bytes)
-          + "  " + root.fmt(mem.system_percent, 0) + "%"
-      }
-      InfoLine {
-        label: strings.t("network")
-        value: "↓ " + root.rateShort(net.rx_bps) + "   ↑ " + root.rateShort(net.tx_bps)
-      }
-      InfoLine {
-        label: strings.t("resolution")
-        value: disp ? String(disp.width) + "×" + String(disp.height) + " @ " + root.fmt(disp.refresh_hz, 0) + " Hz" : "—"
-      }
-
-      Rectangle {
-        visible: root.infoKey !== ""
-        width: parent.width
-        implicitHeight: detailColumn.implicitHeight + Style.space(16)
-        radius: Style.space(4)
-        color: Qt.rgba(0.11, 0.12, 0.15, 0.96)
-        border.color: Commons.Color.accent
-        border.width: 1
-
-        Column {
-          id: detailColumn
-          width: parent.width - Style.space(16)
-          anchors.centerIn: parent
-          spacing: Style.space(4)
-
-          Text {
-            textFormat: Text.PlainText
-            width: parent.width
-            text: root.detailTitle()
-            color: Commons.Color.accent
-            font.family: root.uiFont
-            font.pixelSize: Style.font.body
-            font.bold: true
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            width: parent.width
-            text: root.detailText()
-            wrapMode: Text.WordWrap
-            color: root.uiFg
-            font.family: root.uiFont
-            font.pixelSize: Style.font.bodySmall
-          }
+  Process {
+    id: cursorProcess
+    command: ["hyprctl", "cursorpos"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parts = String(text).trim().split(",")
+        if (parts.length >= 2) {
+          root.infoX = Number(parts[0].trim()) || 0
+          root.infoY = Number(parts[1].trim()) || 0
         }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        width: parent.width
-        text: strings.t("shortcutHint")
-        wrapMode: Text.WordWrap
-        color: Qt.darker(root.uiFg, 1.7)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.caption
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        width: parent.width
-        text: strings.t("closeHint")
-        color: Qt.darker(root.uiFg, 1.7)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.caption
       }
     }
   }
+
+  PanelWindow {
+    id: infoOverlay
+    visible: root.infoOpen
+    screen: root.QsWindow.window ? root.QsWindow.window.screen : null
+    color: "transparent"
+    WlrLayershell.namespace: "system-info-cursor-overview"
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors { top: true; left: true; right: true; bottom: true }
+
+    MouseArea {
+      anchors.fill: parent
+      onClicked: root.closeAll()
+    }
+
+    Rectangle {
+      id: infoCard
+      width: Math.min(Style.space(440), parent.width - Style.space(24))
+      height: infoColumn.implicitHeight + Style.space(24)
+      x: Math.max(Style.space(12), Math.min(root.infoX - width / 2, parent.width - width - Style.space(12)))
+      y: {
+        var below = root.infoY + Style.space(16)
+        if (below + height > parent.height - Style.space(12))
+          below = root.infoY - height - Style.space(16)
+        return Math.max(Style.space(12), Math.min(below, parent.height - height - Style.space(12)))
+      }
+      radius: Style.cornerRadius
+      color: Commons.Color.popups.background
+      border.color: Commons.Color.popups.border
+      border.width: Math.max(1, Style.space(2))
+
+      MouseArea { anchors.fill: parent }
+
+  Column {
+        id: infoColumn
+        x: Style.space(12)
+        y: Style.space(12)
+        width: parent.width - Style.space(24)
+        spacing: Style.space(7)
+  
+        Text {
+          textFormat: Text.PlainText
+          text: strings.t("overview")
+          color: root.uiFg
+          font.family: root.uiFont
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
+        }
+  
+        InfoLine {
+          label: strings.t("cpu")
+          value: root.fmt(cpu.system_percent, 1) + "%  " + root.fmt(cpu.temperature_c, 0) + "°C"
+            + "  " + root.fmt(cpu.frequency_max_mhz, 0) + " MHz"
+        }
+        InfoLine {
+          label: strings.t("gpu")
+          value: root.fmt(root.globalGpuPercent, 1) + "%  " + root.fmt(root.globalGpuTemp, 0) + "°C"
+        }
+        InfoLine {
+          label: strings.t("disk")
+          value: "R " + root.rateShort(disk.system_read_bps) + "  W " + root.rateShort(disk.system_write_bps)
+            + "  " + root.fmt(disk.busy_percent, 0) + "%  " + root.fmt(disk.temperature_c, 0) + "°C"
+        }
+        InfoLine {
+          label: strings.t("memory")
+          value: root.bytesShort(mem.system_used_bytes) + " / " + root.bytesShort(mem.system_total_bytes)
+            + "  " + root.fmt(mem.system_percent, 0) + "%"
+        }
+        InfoLine {
+          label: strings.t("network")
+          value: "↓ " + root.rateShort(net.rx_bps) + "   ↑ " + root.rateShort(net.tx_bps)
+        }
+        InfoLine {
+          label: strings.t("resolution")
+          value: disp ? String(disp.width) + "×" + String(disp.height) + " @ " + root.fmt(disp.refresh_hz, 0) + " Hz" : "—"
+        }
+  
+        Rectangle {
+          visible: root.infoKey !== ""
+        width: parent.width - Style.space(24)
+          implicitHeight: detailColumn.implicitHeight + Style.space(16)
+          radius: Style.space(4)
+          color: Qt.rgba(0.11, 0.12, 0.15, 0.96)
+          border.color: Commons.Color.accent
+          border.width: 1
+  
+          Column {
+            id: detailColumn
+            width: parent.width - Style.space(16)
+            anchors.centerIn: parent
+            spacing: Style.space(4)
+  
+            Text {
+              textFormat: Text.PlainText
+        width: parent.width - Style.space(24)
+              text: root.detailTitle()
+              color: Commons.Color.accent
+              font.family: root.uiFont
+              font.pixelSize: Style.font.body
+              font.bold: true
+            }
+  
+            Text {
+              textFormat: Text.PlainText
+        width: parent.width - Style.space(24)
+              text: root.detailText()
+              wrapMode: Text.WordWrap
+              color: root.uiFg
+              font.family: root.uiFont
+              font.pixelSize: Style.font.bodySmall
+            }
+          }
+        }
+  
+        Text {
+          textFormat: Text.PlainText
+        width: parent.width - Style.space(24)
+          text: strings.t("shortcutHint")
+          wrapMode: Text.WordWrap
+          color: Qt.darker(root.uiFg, 1.7)
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+        }
+  
+        Text {
+          textFormat: Text.PlainText
+        width: parent.width - Style.space(24)
+          text: strings.t("closeHint")
+          color: Qt.darker(root.uiFg, 1.7)
+          font.family: root.uiFont
+          font.pixelSize: Style.font.caption
+        }
+      }
+    }
+  }
+
 
   PopupCard {
     id: settingsCard
@@ -1499,7 +1587,7 @@ BarWidget {
           Text {
             textFormat: Text.PlainText
             width: parent.width
-            text: strings.t("shortcutTitle")
+            text: root.panelTitle()
             color: Commons.Color.accent
             font.family: root.uiFont
             font.pixelSize: Style.font.title
@@ -1529,13 +1617,9 @@ BarWidget {
                 Text {
                   textFormat: Text.PlainText
                   width: parent.width
-                  text: (root.shortcutSelection >= root.panelOffset(column)
-                      && root.shortcutSelection < root.panelOffset(column) + root.panelColumns()[column].length ? "▶ " : "  ")
+                  text: (root.panelColumn === column ? "▶ " : "  ")
                     + (column === 0 ? strings.t("focusInfo") : column === 1 ? strings.t("globalInfo") : strings.t("viewInfo"))
-                    + "  Super+Alt+" + String(column + 1)
-                  color: (root.shortcutSelection >= root.panelOffset(column)
-                      && root.shortcutSelection < root.panelOffset(column) + root.panelColumns()[column].length)
-                    ? Commons.Color.accent : Qt.darker(root.uiFg, 1.5)
+                  color: root.panelColumn === column ? Commons.Color.accent : Qt.darker(root.uiFg, 1.5)
                   font.family: root.uiFont
                   font.pixelSize: Style.font.bodySmall
                   font.bold: true
@@ -1545,13 +1629,14 @@ BarWidget {
                   model: root.panelColumns()[column]
                   delegate: SettingsLine {
                     width: parent.width
-                    shortcut: modelData.key
                     label: modelData.label
                     state: modelData.state
-                    selected: (root.panelOffset(column) + index) === root.shortcutSelection
+                    selected: root.panelColumn === column && root.panelSelection(column) === index
+                    editing: root.panelEditing && root.panelColumn === column && root.panelSelection(column) === index
                     onActivated: {
-                      root.shortcutSelection = root.panelOffset(column) + index
-                      root.activateShortcutSelection()
+                      root.panelColumn = column
+                      root.panelSetSelection(column, index)
+                      root.panelConfirm()
                     }
                   }
                 }
@@ -1601,15 +1686,15 @@ BarWidget {
     id: settingLine
     property string label: ""
     property string state: ""
-    property string shortcut: ""
     property bool selected: false
+    property bool editing: false
     signal activated()
     width: parent ? parent.width : 0
     height: Style.space(26)
     radius: Style.space(3)
     color: selected ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18) : "transparent"
-    border.color: selected ? Commons.Color.accent : "transparent"
-    border.width: selected ? 1 : 0
+    border.color: (selected || editing) ? Commons.Color.accent : "transparent"
+    border.width: editing ? 2 : (selected ? 1 : 0)
 
     Row {
       anchors.fill: parent
@@ -1617,15 +1702,6 @@ BarWidget {
       anchors.rightMargin: Style.space(6)
       spacing: Style.space(6)
 
-      Text {
-        width: Style.space(24)
-        textFormat: Text.PlainText
-        text: settingLine.shortcut
-        color: Commons.Color.accent
-        font.family: root.uiFont
-        font.pixelSize: Style.font.caption
-        font.bold: settingLine.selected
-      }
       Text {
         width: Style.space(16)
         textFormat: Text.PlainText
@@ -1635,7 +1711,7 @@ BarWidget {
         font.pixelSize: Style.font.bodySmall
       }
       Text {
-        width: parent.width - Style.space(24) - Style.space(16) - Style.space(100) - Style.space(24)
+        width: parent.width - Style.space(16) - Style.space(100) - Style.space(24)
         textFormat: Text.PlainText
         text: settingLine.label
         color: root.uiFg
@@ -1647,8 +1723,8 @@ BarWidget {
       Text {
         width: Style.space(96)
         textFormat: Text.PlainText
-        text: settingLine.state
-        color: settingLine.selected ? Commons.Color.accent : Qt.darker(root.uiFg, 1.35)
+        text: settingLine.editing ? "◀ " + settingLine.state + " ▶" : settingLine.state
+        color: (settingLine.selected || settingLine.editing) ? Commons.Color.accent : Qt.darker(root.uiFg, 1.35)
         font.family: root.uiFont
         font.pixelSize: Style.font.bodySmall
         font.bold: settingLine.selected
@@ -1845,7 +1921,7 @@ BarWidget {
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       cursorShape: Qt.PointingHandCursor
       onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) root.openSettings()
+        if (mouse.button === Qt.RightButton) root.openShortcutHelp()
         else root.openInfo(metric.metricKey || "")
       }
     }

@@ -104,41 +104,11 @@ Super+Alt+P opens the same System Info panel; right-clicking either row opens it
 
 ![Unified panel](docs/shortcuts.png)
 
-- Use ↑/↓ to select, ←/→ to toggle/adjust, Enter to run and Esc to close.
-- Every row shows its current state: on/off, numeric value, row order, or left/right dock.
+- The panel has Focus info / Global info / Views columns; ↑/↓ selects a row, ←/→ switches columns or adjusts a value, Enter enters edit/confirm, Esc cancels edit or closes.
+- Every row shows its current state (on/off, value, order, dock); Enter shows a “◀ value ▶” edit state and a second Enter confirms. Arrow keys repeat while held.
 - Settings cover both rows' items, merge mode/order, gap, font size, UI refresh and dock position.
-- Detail entries cover the overview plus global/focus CPU, GPU, disk, memory, network, resolution, name, PID and FPS.
-- The separate “display settings” entry and duplicated settings rows are gone.
-
-### Layered shortcuts
-
-These work without opening the panel. Enter a layer, then press the function key:
-
-| Entry | Layer | Keys |
-| --- | --- | --- |
-| Super+Alt+1 | Focus info | 1 show · 2 name · 3 PID · 4 CPU · 5 GPU · 6 network · 7 FPS · G gap · F font · R refresh · D dock |
-| Super+Alt+2 | Global info | 1 merge · 2 order · 3 show · 4 CPU · 5 GPU · 6 disk · 7 memory · 8 network · 9 resolution · G gap · F font · R refresh · D dock |
-| Super+Alt+3 | Views | 1 overview · 2-7 global CPU/GPU/disk/memory/network/resolution · A-F focus name/PID/CPU/GPU/network/FPS |
-
-Esc leaves a layer. Super+Alt+P opens the visual panel and Super+Alt+C force-closes every view. The panel is split into Focus info / Global info / Views columns, with each row showing its current state and key.
-
-Merged two-line mode (focus on top shown):
-
-![Merged rows](docs/merged.png)
-
-- **Merge toggle**: stack both rows, hide the focus bar, choose global-on-top/focus-on-top, and share appearance settings.
-- **Row switches**: independently hide either row; in merged mode only that row disappears.
-- **Gap / font / UI refresh**: per-row in split mode, shared in merged mode; font 0 follows the bar font.
-- **Dock**: each row can dock after the workspaces or at the start of the right section.
-
-Settings still live in the plugin entries in ~/.config/omarchy/shell.json and hot-reload; they can also be set from the CLI:
-
-~~~bash
-omarchy bar set seedcm.system-info fontSize 14 --json
-omarchy bar set seedcm.system-info gap 4 --json
-omarchy bar set seedcm.system-info-global fontSize 12 --json
-omarchy bar set seedcm.system-info-global showMem false --json
-~~~
+- The right column holds the overview and global/focus detail entries; clicking a bar metric opens the overview at the pointer and shows that metric.
+- No separate display-settings entry or duplicated rows: right-click and Super+Alt+P open the same panel.
 
 ### Warning thresholds
 
