@@ -17,6 +17,7 @@ BarWidget {
   property bool infoOpen: false
   property bool settingsOpen: false
   property bool shortcutHelpOpen: false
+  property int settingsSelection: 0
   property double clockNow: Date.now()
   property string infoKey: ""
   property var mergedState: null
@@ -467,6 +468,7 @@ BarWidget {
     infoKey = typeof metric === "string" ? metric : ""
     infoOpen = true
     settingsOpen = false
+    leaveSettingsMode()
   }
 
   function detailTitle() {
@@ -583,9 +585,143 @@ BarWidget {
     return lines.join("\n")
   }
 
+  function settingsRows() {
+    var rows = []
+    function add(label, visible, left, right) {
+      if (visible) rows.push({ label: label, left: left, right: right })
+    }
+    add(strings.t("mergeRows"), true,
+      function() { root.setMerged(false) },
+      function() { root.setMerged(true) })
+    add(strings.t("mergedView"), root.merged,
+      function() { root.setMergedOrder("globalTop") },
+      function() { root.setMergedOrder("focusTop") })
+
+    add(strings.t("focusRow") + " · " + strings.t("showFocusRow"), true,
+      function() { root.setFlag("focus", "rowVisible", false) },
+      function() { root.setFlag("focus", "rowVisible", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showName"), true,
+      function() { root.setFlag("focus", "showName", false) },
+      function() { root.setFlag("focus", "showName", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showPid"), true,
+      function() { root.setFlag("focus", "showPid", false) },
+      function() { root.setFlag("focus", "showPid", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showCpu"), true,
+      function() { root.setFlag("focus", "showCpu", false) },
+      function() { root.setFlag("focus", "showCpu", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showGpu"), true,
+      function() { root.setFlag("focus", "showGpu", false) },
+      function() { root.setFlag("focus", "showGpu", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showNet"), true,
+      function() { root.setFlag("focus", "showNet", false) },
+      function() { root.setFlag("focus", "showNet", true) })
+    add(strings.t("focusRow") + " · " + strings.t("showFps"), true,
+      function() { root.setFlag("focus", "showFps", false) },
+      function() { root.setFlag("focus", "showFps", true) })
+
+    if (!root.merged) {
+      add(strings.t("focusRow") + " · " + strings.t("gap"), true,
+        function() { root.setRowNumber("focus", "gap", Math.max(0, root.rowGap("focus") - 2)) },
+        function() { root.setRowNumber("focus", "gap", Math.min(24, root.rowGap("focus") + 2)) })
+      add(strings.t("focusRow") + " · " + strings.t("fontSize"), true,
+        function() { root.setRowNumber("focus", "fontSize", Math.max(9, root.rowFont("focus") - 1)) },
+        function() { root.setRowNumber("focus", "fontSize", Math.min(16, root.rowFont("focus") + 1)) })
+      add(strings.t("focusRow") + " · " + strings.t("refresh"), true,
+        function() { root.setRowNumber("focus", "refreshMs", root.previousRefresh(root.rowRefresh("focus"))) },
+        function() { root.setRowNumber("focus", "refreshMs", root.nextRefresh(root.rowRefresh("focus"))) })
+    }
+
+    add(strings.t("globalRow") + " · " + strings.t("showGlobalRow"), true,
+      function() { root.setFlag("global", "rowVisible", false) },
+      function() { root.setFlag("global", "rowVisible", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showCpu"), true,
+      function() { root.setFlag("global", "showCpu", false) },
+      function() { root.setFlag("global", "showCpu", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showGpu"), true,
+      function() { root.setFlag("global", "showGpu", false) },
+      function() { root.setFlag("global", "showGpu", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showDisk"), true,
+      function() { root.setFlag("global", "showDisk", false) },
+      function() { root.setFlag("global", "showDisk", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showMem"), true,
+      function() { root.setFlag("global", "showMem", false) },
+      function() { root.setFlag("global", "showMem", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showNet"), true,
+      function() { root.setFlag("global", "showNet", false) },
+      function() { root.setFlag("global", "showNet", true) })
+    add(strings.t("globalRow") + " · " + strings.t("showRes"), true,
+      function() { root.setFlag("global", "showRes", false) },
+      function() { root.setFlag("global", "showRes", true) })
+
+    if (!root.merged) {
+      add(strings.t("globalRow") + " · " + strings.t("gap"), true,
+        function() { root.setRowNumber("global", "gap", Math.max(0, root.rowGap("global") - 2)) },
+        function() { root.setRowNumber("global", "gap", Math.min(24, root.rowGap("global") + 2)) })
+      add(strings.t("globalRow") + " · " + strings.t("fontSize"), true,
+        function() { root.setRowNumber("global", "fontSize", Math.max(9, root.rowFont("global") - 1)) },
+        function() { root.setRowNumber("global", "fontSize", Math.min(16, root.rowFont("global") + 1)) })
+      add(strings.t("globalRow") + " · " + strings.t("refresh"), true,
+        function() { root.setRowNumber("global", "refreshMs", root.previousRefresh(root.rowRefresh("global"))) },
+        function() { root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global"))) })
+    } else {
+      add(strings.t("mergedView") + " · " + strings.t("gap"), true,
+        function() { root.setSharedNumber("gap", Math.max(0, root.rowGap("global") - 2)) },
+        function() { root.setSharedNumber("gap", Math.min(24, root.rowGap("global") + 2)) })
+      add(strings.t("mergedView") + " · " + strings.t("fontSize"), true,
+        function() { root.setSharedNumber("fontSize", Math.max(9, root.rowFont("global") - 1)) },
+        function() { root.setSharedNumber("fontSize", Math.min(16, root.rowFont("global") + 1)) })
+      add(strings.t("mergedView") + " · " + strings.t("refresh"), true,
+        function() { root.setSharedNumber("refreshMs", root.previousRefresh(root.rowRefresh("global"))) },
+        function() { root.setSharedNumber("refreshMs", root.nextRefresh(root.rowRefresh("global"))) })
+    }
+
+    add(strings.t("dock") + " · " + strings.t("globalRow"), true,
+      function() { root.moveDock("seedcm.system-fps-show-global", "left") },
+      function() { root.moveDock("seedcm.system-fps-show-global", "right") })
+    add(strings.t("dock") + " · " + strings.t("focusRow"), true,
+      function() { root.moveDock("seedcm.system-fps-show", "left") },
+      function() { root.moveDock("seedcm.system-fps-show", "right") })
+    return rows
+  }
+
+  function settingsMove(delta) {
+    var rows = root.settingsRows()
+    if (!rows.length) return
+    root.settingsSelection = Math.max(0, Math.min(rows.length - 1, root.settingsSelection + delta))
+  }
+
+  function settingsAdjust(delta) {
+    var rows = root.settingsRows()
+    if (!rows.length) return
+    root.settingsSelection = Math.max(0, Math.min(rows.length - 1, root.settingsSelection))
+    var row = rows[root.settingsSelection]
+    if (!row) return
+    if (delta < 0) row.left()
+    else row.right()
+  }
+
+  function settingsLabel() {
+    var rows = root.settingsRows()
+    if (!rows.length) return ""
+    root.settingsSelection = Math.max(0, Math.min(rows.length - 1, root.settingsSelection))
+    return rows[root.settingsSelection].label
+  }
+
+  function enterSettingsMode() {
+    if (root.bar)
+      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"fps-settings\")'")
+  }
+
+  function leaveSettingsMode() {
+    if (root.bar)
+      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+  }
+
   function openSettings() {
     settingsOpen = true
     infoOpen = false
+    settingsSelection = 0
+    enterSettingsMode()
   }
 
   function openShortcutHelp() {
@@ -620,6 +756,7 @@ BarWidget {
     infoOpen = false
     settingsOpen = false
     shortcutHelpOpen = false
+    leaveSettingsMode()
   }
 
   function close() {
@@ -633,6 +770,10 @@ BarWidget {
     function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
     function openShortcutHelp(): void { root.openShortcutHelp() }
+    function settingsUp(): void { root.settingsMove(-1) }
+    function settingsDown(): void { root.settingsMove(1) }
+    function settingsLeft(): void { root.settingsAdjust(-1) }
+    function settingsRight(): void { root.settingsAdjust(1) }
     function closeShortcutHelp(): void { root.shortcutHelpOpen = false }
     function exitShortcutHelp(): void { root.exitShortcutHelp() }
     function close(): void { root.close() }
@@ -901,6 +1042,29 @@ BarWidget {
         font.family: root.uiFont
         font.pixelSize: Style.font.subtitle
         font.bold: true
+      }
+
+      Rectangle {
+        width: parent.width
+        height: Style.space(28)
+        radius: Style.space(4)
+        color: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.12)
+        border.color: Commons.Color.accent
+        border.width: 1
+
+        Text {
+          anchors.fill: parent
+          anchors.leftMargin: Style.space(8)
+          anchors.rightMargin: Style.space(8)
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: "▶ " + root.settingsLabel() + "   " + strings.t("keyboardHint")
+          elide: Text.ElideRight
+          color: Commons.Color.accent
+          font.family: root.uiFont
+          font.pixelSize: Style.font.bodySmall
+          font.bold: true
+        }
       }
 
       CheckRow {
