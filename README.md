@@ -1,4 +1,4 @@
-# system-fps-show · FPS 显示器
+# system-info · 系统信息
 
 [简体中文](README.md) | [English](README.en.md)
 
@@ -27,8 +27,8 @@
 要求：Omarchy（Hyprland + Omarchy shell）、Python 3.10+、gcc、make、iproute2（焦点行的逐进程 TCP 统计使用 ss）。全部安装在当前用户目录，不需要 sudo。
 
 ```bash
-git clone https://github.com/seedcm/system-fps-show.git
-cd system-fps-show
+git clone https://github.com/seedcm/system-info.git
+cd system-info
 ./install.sh
 ```
 
@@ -41,10 +41,10 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 安装脚本会：
 
 1. 编译 64 位和 32 位 OpenGL / Vulkan 探针；
-2. 把守护进程装到 `~/.local/lib/system-fps-show`；
-3. 安装 `fps-show`、`fps-launch` 命令；
-4. 安装并启动 `system-fps-show.service`（systemd 用户服务，登录自启）；
-5. 安装两个插件：`seedcm.system-fps-show` 放在左下（workspaces 之后），`seedcm.system-fps-show-global` 放在右上（右侧 section 开头）；
+2. 把守护进程装到 `~/.local/lib/system-info`；
+3. 安装 `system-info`、`system-info-launch` 命令；
+4. 安装并启动 `system-info.service`（systemd 用户服务，登录自启）；
+5. 安装两个插件：`seedcm.system-info` 放在左下（workspaces 之后），`seedcm.system-info-global` 放在右上（右侧 section 开头）；
 6. 幂等追加 `Super+Alt+…` 快捷键到 `~/.config/hypr/bindings.lua`。
 
 可选参数：
@@ -60,8 +60,8 @@ PREFIX=/opt ./install.sh      # 自定义安装前缀
 安装后自检：
 
 ```bash
-fps-show doctor
-fps-show status
+system-info doctor
+system-info status
 ```
 
 ## 使用
@@ -70,13 +70,13 @@ fps-show status
 
 两个独立组件：
 
-**右上：整机行**（`seedcm.system-fps-show-global`）
+**右上：整机行**（`seedcm.system-info-global`）
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
 ```
 
-**左下：焦点行**（`seedcm.system-fps-show`）
+**左下：焦点行**（`seedcm.system-info`）
 
 ```text
 󰣆 eldenring.exe  󰟷 4242  󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
@@ -92,9 +92,9 @@ fps-show status
 命令行打开整机概览：
 
 ```bash
-omarchy-shell seedcm.system-fps-show toggle
-omarchy-shell seedcm.system-fps-show open
-omarchy-shell seedcm.system-fps-show close
+omarchy-shell seedcm.system-info toggle
+omarchy-shell seedcm.system-info open
+omarchy-shell seedcm.system-info close
 ```
 
 ### 显示设置
@@ -119,17 +119,17 @@ omarchy-shell seedcm.system-fps-show close
 每行设置写入 `~/.config/omarchy/shell.json` 中各自的插件条目并热加载；也可以命令行分别设置，例如：
 
 ```bash
-omarchy bar set seedcm.system-fps-show fontSize 14 --json
-omarchy bar set seedcm.system-fps-show gap 6 --json
-omarchy bar set seedcm.system-fps-show-global fontSize 12 --json
-omarchy bar set seedcm.system-fps-show-global showMem false --json
+omarchy bar set seedcm.system-info fontSize 14 --json
+omarchy bar set seedcm.system-info gap 6 --json
+omarchy bar set seedcm.system-info-global fontSize 12 --json
+omarchy bar set seedcm.system-info-global showMem false --json
 ```
 
 固定位置（如果被移动过）：
 
 ```bash
-omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces
-omarchy bar move seedcm.system-fps-show-global --section right --index 0
+omarchy bar move seedcm.system-info --section left --after omarchy.workspaces
+omarchy bar move seedcm.system-info-global --section right --index 0
 ```
 
 ### 点击查看详情
@@ -140,11 +140,11 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 
 ### 键盘快捷键
 
-只保留一个入口键，打开全屏 FPS 快捷键面板后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
+只保留一个入口键，打开全屏系统信息面板后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
 
 | 按键 | 功能 |
 | --- | --- |
-| `Super+Alt+P` | 打开 FPS 快捷键面板 |
+| `Super+Alt+P` | 打开系统信息面板 |
 | `S` | 打开显示设置 |
 | `O` | 打开系统概览 |
 | `M / T` | 开关合并双行 / 切换上下顺序 |
@@ -165,7 +165,7 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 
 每个数值块可以单独设置阈值；超过阈值时该块背景变黄、文字变深色。任意一项设为 `0` 即关闭。
 
-两个插件各自读取自己条目里的阈值。整机行用 `seedcm.system-fps-show-global`，焦点行用 `seedcm.system-fps-show`：
+两个插件各自读取自己条目里的阈值。整机行用 `seedcm.system-info-global`，焦点行用 `seedcm.system-info`：
 
 | 设置 | 默认 | 插件 | 判定 |
 | --- | ---: | --- | --- |
@@ -186,19 +186,19 @@ CPU 温度显示的是 `coretemp` 的 `Package id 0` 封装温度，属于整机
 
 ```bash
 # 整机行
-omarchy bar set seedcm.system-fps-show-global warnCpu 80
-omarchy bar set seedcm.system-fps-show-global warnGpu 85
-omarchy bar set seedcm.system-fps-show-global warnMem 85
-omarchy bar set seedcm.system-fps-show-global warnTemp 75
-omarchy bar set seedcm.system-fps-show-global warnDisk 80
-omarchy bar set seedcm.system-fps-show-global warnNetMBps 10
+omarchy bar set seedcm.system-info-global warnCpu 80
+omarchy bar set seedcm.system-info-global warnGpu 85
+omarchy bar set seedcm.system-info-global warnMem 85
+omarchy bar set seedcm.system-info-global warnTemp 75
+omarchy bar set seedcm.system-info-global warnDisk 80
+omarchy bar set seedcm.system-info-global warnNetMBps 10
 
 # 焦点行
-omarchy bar set seedcm.system-fps-show warnProcessCpu 250
-omarchy bar set seedcm.system-fps-show warnGpu 85
-omarchy bar set seedcm.system-fps-show warnTemp 75
-omarchy bar set seedcm.system-fps-show warnNetMBps 10
-omarchy bar set seedcm.system-fps-show warnFps 30
+omarchy bar set seedcm.system-info warnProcessCpu 250
+omarchy bar set seedcm.system-info warnGpu 85
+omarchy bar set seedcm.system-info warnTemp 75
+omarchy bar set seedcm.system-info warnNetMBps 10
+omarchy bar set seedcm.system-info warnFps 30
 ```
 
 阈值保存在 `~/.config/omarchy/shell.json` 的插件条目里，保存即热加载。
@@ -228,48 +228,48 @@ omarchy bar set seedcm.system-fps-show warnFps 30
 Steam → 游戏 → 属性 → 启动选项：
 
 ```text
-fps-launch %command%
+system-info-launch %command%
 ```
 
 它会给进程设置 `LD_PRELOAD`（EGL / GLX）和 `VK_LAYER_PATH` + `VK_INSTANCE_LAYERS`（Vulkan 层），并自动识别 32 位游戏。识别失败时可强制：
 
 ```bash
-FPS_SHOW_32=1 fps-launch %command%
+SYSTEM_INFO_32=1 system-info-launch %command%
 ```
 
 原生游戏：
 
 ```bash
-fps-launch ./MyGame
+system-info-launch ./MyGame
 ```
 
-没有用 `fps-launch` 启动的程序不会显示 FPS（显示 `--`）。这是预期行为，不会用刷新率或 GPU 占用伪造。
+没有用 `system-info-launch` 启动的程序不会显示 FPS（显示 `--`）。这是预期行为，不会用刷新率或 GPU 占用伪造。
 
 > 兼容性提示：第三方 Vulkan 层 / `LD_PRELOAD` 可能与反作弊冲突，建议只在单机或离线游戏上使用。
 
 ### 命令行
 
 ```bash
-fps-show status              # 当前状态（人类可读）
-fps-show status --json       # 原始 state.json
-fps-show doctor              # 安装、Hyprland、GPU、温度、探针、栏位自检
-fps-show daemon --once       # 前台采集一次并打印 JSON
-fps-show preview             # 写一份模拟数据看 UI（先停服务）
-fps-show preview --clear
-fps-show config --init       # 生成配置文件
+system-info status              # 当前状态（人类可读）
+system-info status --json       # 原始 state.json
+system-info doctor              # 安装、Hyprland、GPU、温度、探针、栏位自检
+system-info daemon --once       # 前台采集一次并打印 JSON
+system-info preview             # 写一份模拟数据看 UI（先停服务）
+system-info preview --clear
+system-info config --init       # 生成配置文件
 ```
 
 服务管理：
 
 ```bash
-systemctl --user restart system-fps-show
-systemctl --user status system-fps-show
-journalctl --user -u system-fps-show -f
+systemctl --user restart system-info
+systemctl --user status system-info
+journalctl --user -u system-info -f
 ```
 
 ## 配置
 
-`~/.config/system-fps-show/config.json`（全部可选）：
+`~/.config/system-info/config.json`（全部可选）：
 
 ```json
 {
@@ -300,7 +300,7 @@ journalctl --user -u system-fps-show -f
 | 项目 | 来源 |
 | --- | --- |
 | 焦点窗口、窗口尺寸、显示器 | Hyprland 命令 socket |
-| FPS | OpenGL / Vulkan 探针（`/dev/shm/system-fps-show/<pid>-<api>.bin`）；其次 MangoHud 日志 |
+| FPS | OpenGL / Vulkan 探针（`/dev/shm/system-info/<pid>-<api>.bin`）；其次 MangoHud 日志 |
 | CPU | `/proc/stat`、`/proc/<pid>/stat`、`/proc/<pid>/status` |
 | CPU 温度 / 频率 | `/sys/class/hwmon`、`/sys/devices/system/cpu/cpufreq` |
 | GPU（Intel / AMD） | `/proc/<pid>/fdinfo` 的 `drm-engine-*` 时间差；全进程 fdinfo 估算全局占用；hwmon / sysfs 温度频率 |
@@ -310,45 +310,45 @@ journalctl --user -u system-fps-show -f
 | 网络 | 整机 `/proc/net/dev`；焦点进程 TCP 由 `ss -tinp` 按 PID 汇总 |
 | 全屏叠加 | 焦点插件的独立 `WlrLayer.Overlay` PanelWindow（只含焦点行） |
 
-状态文件：`$XDG_RUNTIME_DIR/system-fps-show/state.json`。字段说明见 [docs/architecture.md](docs/architecture.md)。
+状态文件：`$XDG_RUNTIME_DIR/system-info/state.json`。字段说明见 [docs/architecture.md](docs/architecture.md)。
 
 ## 故障排查
 
 ```bash
-fps-show doctor
-journalctl --user -u system-fps-show -f
+system-info doctor
+journalctl --user -u system-info -f
 ```
 
-- **栏上没有焦点行**：`omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`。
-- **栏上没有整机行**：`omarchy bar put seedcm.system-fps-show-global --section right --index 0`。
-- **位置不对**：`omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces`，以及 `omarchy bar move seedcm.system-fps-show-global --section right --index 0`。
-- **显示“后台服务未运行”**：`systemctl --user start system-fps-show`。
+- **栏上没有焦点行**：`omarchy bar put seedcm.system-info --section left --after omarchy.workspaces`。
+- **栏上没有整机行**：`omarchy bar put seedcm.system-info-global --section right --index 0`。
+- **位置不对**：`omarchy bar move seedcm.system-info --section left --after omarchy.workspaces`，以及 `omarchy bar move seedcm.system-info-global --section right --index 0`。
+- **显示“后台服务未运行”**：`systemctl --user start system-info`。
 - **FPS 一直是 `--`**：
-  1. 确认游戏通过 `fps-launch %command%` 启动；
-  2. `ls /dev/shm/system-fps-show/` 应出现 `<pid>-vulkan.bin` 或 `<pid>-opengl.bin`；
-  3. 用 `VK_LOADER_DEBUG=error fps-launch %command%` 看 Vulkan 层错误；
+  1. 确认游戏通过 `system-info-launch %command%` 启动；
+  2. `ls /dev/shm/system-info/` 应出现 `<pid>-vulkan.bin` 或 `<pid>-opengl.bin`；
+  3. 用 `VK_LOADER_DEBUG=error system-info-launch %command%` 看 Vulkan 层错误；
   4. 在线游戏可能因反作弊拒绝注入，这是预期行为。
 - **GPU 显示 `--`**：焦点进程本身不用 GPU 时正常；全局 GPU 在 NVIDIA 上来自 `nvidia-smi`，Intel / AMD 为 fdinfo 估算。
 - **温度显示 `--`**：该设备没有暴露 hwmon 传感器；Intel iGPU 常见。
-- **全屏时看不到叠加**：确认 `seedcm.system-fps-show`（焦点插件）已启用且版本正确；只有它负责全屏 Overlay。
+- **全屏时看不到叠加**：确认 `seedcm.system-info`（焦点插件）已启用且版本正确；只有它负责全屏 Overlay。
 - **弹窗是旧内容**：`omarchy-shell shell reloadPlugins`，必要时 `omarchy restart shell`。
 
 ## 卸载
 
 ```bash
-./uninstall.sh           # 保留 ~/.config/system-fps-show
+./uninstall.sh           # 保留 ~/.config/system-info
 ./uninstall.sh --purge   # 连配置一起删
 ```
 
 ## 开发
 
 ```text
-bin/fps-show           CLI / 守护进程入口
-bin/fps-launch         带探针启动游戏
+bin/system-info           CLI / 守护进程入口
+bin/system-info-launch         带探针启动游戏
 probe/                 C 探针：OpenGL 预加载库 + Vulkan 层
 plugin/                左下焦点行插件（BarWidget.qml + i18n）
 plugin-global/         右上整机行插件（BarWidget.qml + i18n）
-src/system_fps_show/   守护进程、/proc、GPU、温度、FPS 聚合
+src/system_info/   守护进程、/proc、GPU、温度、FPS 聚合
 docs/                  架构与 FPS 说明
 tests/                 Python 单元测试
 ```
@@ -357,9 +357,9 @@ tests/                 Python 单元测试
 make probe        # 64 位探针
 make probe32      # 32 位探针
 make test         # 单元测试
-./bin/fps-show daemon --once
-omarchy plugin validate ~/.config/omarchy/plugins/seedcm.system-fps-show
-omarchy agent look plugin ~/.config/omarchy/plugins/seedcm.system-fps-show
+./bin/system-info daemon --once
+omarchy plugin validate ~/.config/omarchy/plugins/seedcm.system-info
+omarchy agent look plugin ~/.config/omarchy/plugins/seedcm.system-info
 ```
 
 探针原理、共享内存格式和 Vulkan 层链见 [docs/fps.md](docs/fps.md)，状态字段与整体架构见 [docs/architecture.md](docs/architecture.md)。

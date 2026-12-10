@@ -1,7 +1,7 @@
 /* The small slice of Vulkan needed by a Vulkan layer that only counts
  * vkQueuePresentKHR. Kept local so the probe builds without vulkan-headers. */
-#ifndef FPSPROBE_VK_MIN_H
-#define FPSPROBE_VK_MIN_H
+#ifndef SYSINFOP_VK_MIN_H
+#define SYSINFOP_VK_MIN_H
 
 #include <stdint.h>
 

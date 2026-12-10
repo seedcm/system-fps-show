@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Remove system-fps-show for the current user. Leaves config unless --purge.
+# Remove system-info for the current user. Leaves config unless --purge.
 set -euo pipefail
 
 PREFIX=${PREFIX:-$HOME/.local}
 BIN_DIR="$PREFIX/bin"
-APP_DIR="$PREFIX/lib/system-fps-show"
+APP_DIR="$PREFIX/lib/system-info"
 CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 SYSTEMD_DIR="$CONFIG_HOME/systemd/user"
-PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show"
-GLOBAL_PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-fps-show-global"
+PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-info"
+GLOBAL_PLUGIN_DEST="$CONFIG_HOME/omarchy/plugins/seedcm.system-info-global"
 PURGE=0
 for arg in "$@"; do
   case "$arg" in
@@ -19,14 +19,14 @@ done
 
 echo "==> Stopping the user service"
 if command -v systemctl >/dev/null 2>&1; then
-  systemctl --user disable --now system-fps-show.service >/dev/null 2>&1 || true
+  systemctl --user disable --now system-info.service >/dev/null 2>&1 || true
 fi
-rm -f "$SYSTEMD_DIR/system-fps-show.service"
+rm -f "$SYSTEMD_DIR/system-info.service"
 command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload || true
 
 echo "==> Removing files"
 rm -rf "$APP_DIR"
-rm -f "$BIN_DIR/fps-show" "$BIN_DIR/fps-launch"
+rm -f "$BIN_DIR/system-info" "$BIN_DIR/system-info-launch"
 
 echo "==> Removing the bar widget"
 rm -rf "$PLUGIN_DEST" "$GLOBAL_PLUGIN_DEST"
@@ -50,7 +50,7 @@ changed = False
 for section, entries in layout.items():
     if not isinstance(entries, list):
         continue
-    kept = [entry for entry in entries if not (isinstance(entry, dict) and entry.get("id") in ("seedcm.system-fps-show", "seedcm.system-fps-show-global"))]
+    kept = [entry for entry in entries if not (isinstance(entry, dict) and entry.get("id") in ("seedcm.system-info", "seedcm.system-info-global"))]
     if len(kept) != len(entries):
         layout[section] = kept
         changed = True
@@ -63,11 +63,11 @@ if changed:
 PY
 
 echo "==> Removing runtime state"
-rm -rf "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/system-fps-show"
-rm -rf /dev/shm/system-fps-show
+rm -rf "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/system-info"
+rm -rf /dev/shm/system-info
 
 if [ "$PURGE" = 1 ]; then
-  rm -rf "$CONFIG_HOME/system-fps-show"
+  rm -rf "$CONFIG_HOME/system-info"
 fi
 
 echo "Done."

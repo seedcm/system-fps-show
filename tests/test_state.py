@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from system_fps_show.cli import human_bytes, human_rate, pretty
-from system_fps_show.mock import build_mock_state
-from system_fps_show.util import atomic_write_json
+from system_info.cli import human_bytes, human_rate, pretty
+from system_info.mock import build_mock_state
+from system_info.util import atomic_write_json
 
 
 class StateTest(unittest.TestCase):

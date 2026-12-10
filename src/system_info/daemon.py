@@ -31,7 +31,7 @@ def _acquire_lock():
 
 
 def _log(message: str) -> None:
-    print(f"[fps-show] {message}", file=sys.stderr, flush=True)
+    print(f"[system-info] {message}", file=sys.stderr, flush=True)
 
 
 def run_daemon(

@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "fpsprobe_core.h"
+#include "systeminfoprobe_core.h"
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -48,7 +48,7 @@ static EGLBoolean call_egl_swap(EGLDisplay display, EGLSurface surface) {
   return next ? next(display, surface) : 0;
 }
 
-__attribute__((constructor)) static void fpsprobe_gl_init(void) {
+__attribute__((constructor)) static void systeminfoprobe_gl_init(void) {
   fps_probe_init("opengl", FPS_PROBE_API_GL);
 }
 

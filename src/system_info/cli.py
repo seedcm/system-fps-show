@@ -1,4 +1,4 @@
-"""fps-show: daemon, status, doctor and preview helpers."""
+"""system-info: daemon, status, doctor and preview helpers."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def pretty(state: dict[str, Any]) -> str:
             f"FPS      {fps.get('value')} fps   {fps.get('frametime_ms')} ms   {source}"
         )
     else:
-        lines.append("FPS      unavailable" + (" (launch with fps-launch)" if fps.get("hint") else ""))
+        lines.append("FPS      unavailable" + (" (launch with system-info-launch)" if fps.get("hint") else ""))
     cpu_line = (
         f"CPU      {cpu.get('process_percent', 0)}% process   "
         f"{cpu.get('system_percent', 0)}% system"
@@ -177,14 +177,14 @@ def _info(label: str, hint: str = "") -> None:
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
-    print(f"system-fps-show {__version__}")
+    print(f"system-info {__version__}")
     print(f"state: {paths.state_path()}")
     state, fresh = load_state()
-    _check(fresh, "state file is fresh", "start the daemon: systemctl --user start system-fps-show")
+    _check(fresh, "state file is fresh", "start the daemon: systemctl --user start system-info")
     service = "unknown"
     try:
         result = subprocess.run(
-            ["systemctl", "--user", "is-active", "system-fps-show.service"],
+            ["systemctl", "--user", "is-active", "system-info.service"],
             capture_output=True,
             text=True,
             timeout=2,
@@ -232,10 +232,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         _check(False, "Thermal sensors", str(error))
 
     root = paths.install_root()
-    for rel in ("probe/64/libfpsprobe_gl.so", "probe/64/libfpsprobe_vk.so"):
+    for rel in ("probe/64/libsysteminfoprobe_gl.so", "probe/64/libsysteminfoprobe_vk.so"):
         path = os.path.join(root, rel)
         _check(os.path.exists(path), f"probe {rel}", "run ./install.sh to build the probes")
-    vk_manifest = os.path.join(root, "probe", "vk64", "system-fps-show.json")
+    vk_manifest = os.path.join(root, "probe", "vk64", "system-info.json")
     _check(os.path.exists(vk_manifest), "Vulkan layer manifest")
 
     mangohud = os.path.join(paths.data_home(), "MangoHud")
@@ -275,12 +275,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         _check(
             paths.PLUGIN_ID in on_bar,
             "focus row is on the left bar",
-            "omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces",
+            "omarchy bar put seedcm.system-info --section left --after omarchy.workspaces",
         )
         _check(
             paths.GLOBAL_PLUGIN_ID in on_bar,
             "global row is on the right bar",
-            "omarchy bar put seedcm.system-fps-show-global --section right --index 0",
+            "omarchy bar put seedcm.system-info-global --section right --index 0",
         )
     except ValueError:
         _info("shell.json is readable")
@@ -299,14 +299,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if probe_files:
         _check(True, f"live probe files ({len(probe_files)})")
     else:
-        _info("live probe files", "none yet; launch a game with fps-launch %command%")
+        _info("live probe files", "none yet; launch a game with system-info-launch %command%")
 
     if state:
         fps = state.get("fps") or {}
         if fps.get("available"):
             print(f"       current FPS: {fps.get('value')} ({fps.get('source')})")
         elif fps.get("hint"):
-            print("       FPS unavailable: launch the app with  fps-launch %command%")
+            print("       FPS unavailable: launch the app with  system-info-launch %command%")
     if args.json:
         print(json.dumps({"state": state}, ensure_ascii=False))
     return 0
@@ -345,10 +345,10 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="fps-show",
+        prog="system-info",
         description="Focused-window FPS and system metrics for the Omarchy bar",
     )
-    parser.add_argument("--version", action="version", version=f"system-fps-show {__version__}")
+    parser.add_argument("--version", action="version", version=f"system-info {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     daemon = sub.add_parser("daemon", help="run the background collector")

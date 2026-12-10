@@ -236,7 +236,7 @@ class Collector:
         state: dict[str, Any] = {
             "schema": 1,
             "app": {
-                "name": "system-fps-show",
+                "name": "system-info",
                 "version": __version__,
                 "pid": os.getpid(),
             },
@@ -310,5 +310,5 @@ class Collector:
             if message:
                 import sys
 
-                print(f"[fps-show] {message}", file=sys.stderr, flush=True)
+                print(f"[system-info] {message}", file=sys.stderr, flush=True)
         return state

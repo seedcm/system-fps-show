@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from system_fps_show import thermal
+from system_info import thermal
 
 
 class ThermalTest(unittest.TestCase):

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from system_fps_show.gpu import Adapter, _parse_fdinfo, adapter_for_monitor
+from system_info.gpu import Adapter, _parse_fdinfo, adapter_for_monitor
 
 
 class FdInfoTest(unittest.TestCase):

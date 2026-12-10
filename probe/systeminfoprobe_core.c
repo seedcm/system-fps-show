@@ -5,7 +5,7 @@
  * clock_gettime() and a few stores, so it is safe to call on every frame.
  */
 #define _GNU_SOURCE
-#include "fpsprobe_core.h"
+#include "systeminfoprobe_core.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -31,9 +31,9 @@ static uint64_t monotonic_ns(void) {
 }
 
 static const char *shm_dir(void) {
-  const char *dir = getenv("FPS_SHOW_SHM_DIR");
+  const char *dir = getenv("SYSTEM_INFO_SHM_DIR");
   if (dir && *dir) return dir;
-  return "/dev/shm/system-fps-show";
+  return "/dev/shm/system-info";
 }
 
 static void close_mapping(void) {
@@ -77,7 +77,7 @@ void fps_probe_init(const char *api_name, uint32_t api) {
   }
   fps_probe_shm *shm = (fps_probe_shm *)mapping;
   memset(shm, 0, sizeof(*shm));
-  memcpy(shm->magic, "FPSPROBE", 8);
+  memcpy(shm->magic, "SYSINFOP", 8);
   shm->version = FPS_PROBE_VERSION;
   shm->api = api;
   shm->pid = (int32_t)g_pid;

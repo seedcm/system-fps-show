@@ -1,12 +1,12 @@
 {
   "file_format_version": "1.0.0",
   "layer": {
-    "name": "VK_LAYER_FPS_SHOW_probe",
+    "name": "VK_LAYER_SYSTEM_INFO_probe",
     "type": "GLOBAL",
     "library_path": "@LIBRARY@",
     "api_version": "1.4.0",
     "implementation_version": "1.0.0",
-    "description": "system-fps-show present counter",
+    "description": "system-info present counter",
     "functions": {
       "vkGetInstanceProcAddr": "vkGetInstanceProcAddr",
       "vkGetDeviceProcAddr": "vkGetDeviceProcAddr",

@@ -4,7 +4,7 @@ import os
 import subprocess
 import unittest
 
-from system_fps_show import procfs
+from system_info import procfs
 
 
 class ProcfsTest(unittest.TestCase):

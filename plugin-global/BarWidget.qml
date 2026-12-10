@@ -10,7 +10,7 @@ import qs.Ui
 // opens the shared display settings for both rows.
 BarWidget {
   id: root
-  moduleName: "seedcm.system-fps-show-global"
+  moduleName: "seedcm.system-info-global"
 
   property var snapshot: ({})
   property bool hasSnapshot: false
@@ -29,7 +29,7 @@ BarWidget {
   property string dockGlobal: "right"
   property string dockFocus: "left"
 
-  readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/system-fps-show/state.json"
+  readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/system-info/state.json"
   readonly property string shellPath: (Quickshell.env("XDG_CONFIG_HOME")
     || ((Quickshell.env("HOME") || "") + "/.config")) + "/omarchy/shell.json"
 
@@ -370,11 +370,11 @@ BarWidget {
         for (var i = 0; i < entries.length; i++) {
           var entry = entries[i]
           if (!entry || !entry.id) continue
-          if (entry.id === "seedcm.system-fps-show-global") {
+          if (entry.id === "seedcm.system-info-global") {
             foundGlobal = entry
             globalSection = section
           }
-          if (entry.id === "seedcm.system-fps-show") {
+          if (entry.id === "seedcm.system-info") {
             foundFocus = entry
             focusSection = section
           }
@@ -405,18 +405,18 @@ BarWidget {
   function setFlag(section, key, value) {
     if (section === "global") {
       globalEntry = copyEntry(globalEntry, key, value)
-      runBarSet("seedcm.system-fps-show-global", key, String(value), true)
+      runBarSet("seedcm.system-info-global", key, String(value), true)
     } else {
       focusEntry = copyEntry(focusEntry, key, value)
-      runBarSet("seedcm.system-fps-show", key, String(value), true)
+      runBarSet("seedcm.system-info", key, String(value), true)
     }
   }
 
   function setSharedNumber(key, value) {
     globalEntry = copyEntry(globalEntry, key, value)
     focusEntry = copyEntry(focusEntry, key, value)
-    runBarSet("seedcm.system-fps-show-global", key, String(value), true)
-    runBarSet("seedcm.system-fps-show", key, String(value), true)
+    runBarSet("seedcm.system-info-global", key, String(value), true)
+    runBarSet("seedcm.system-info", key, String(value), true)
   }
 
   function rowNumber(section, key, fallback) {
@@ -440,10 +440,10 @@ BarWidget {
   function setRowNumber(section, key, value) {
     if (section === "global") {
       globalEntry = copyEntry(globalEntry, key, value)
-      runBarSet("seedcm.system-fps-show-global", key, String(value), true)
+      runBarSet("seedcm.system-info-global", key, String(value), true)
     } else {
       focusEntry = copyEntry(focusEntry, key, value)
-      runBarSet("seedcm.system-fps-show", key, String(value), true)
+      runBarSet("seedcm.system-info", key, String(value), true)
     }
   }
 
@@ -468,7 +468,7 @@ BarWidget {
   function setMergedOrder(value) {
     mergedOrderState = value
     globalEntry = copyEntry(globalEntry, "mergedOrder", value)
-    runBarSet("seedcm.system-fps-show-global", "mergedOrder", value, false)
+    runBarSet("seedcm.system-info-global", "mergedOrder", value, false)
   }
 
   function moveDock(pluginId, side) {
@@ -788,13 +788,13 @@ BarWidget {
     }
 
     add(strings.t("dock") + " · " + strings.t("globalRow"), root.dockGlobal === "left" ? strings.t("left") : strings.t("right"),
-      function() { root.moveDock("seedcm.system-fps-show-global", "left") },
-      function() { root.moveDock("seedcm.system-fps-show-global", "right") },
-      function() { root.moveDock("seedcm.system-fps-show-global", root.dockGlobal === "left" ? "right" : "left") })
+      function() { root.moveDock("seedcm.system-info-global", "left") },
+      function() { root.moveDock("seedcm.system-info-global", "right") },
+      function() { root.moveDock("seedcm.system-info-global", root.dockGlobal === "left" ? "right" : "left") })
     add(strings.t("dock") + " · " + strings.t("focusRow"), root.dockFocus === "left" ? strings.t("left") : strings.t("right"),
-      function() { root.moveDock("seedcm.system-fps-show", "left") },
-      function() { root.moveDock("seedcm.system-fps-show", "right") },
-      function() { root.moveDock("seedcm.system-fps-show", root.dockFocus === "left" ? "right" : "left") })
+      function() { root.moveDock("seedcm.system-info", "left") },
+      function() { root.moveDock("seedcm.system-info", "right") },
+      function() { root.moveDock("seedcm.system-info", root.dockFocus === "left" ? "right" : "left") })
     return rows
   }
 
@@ -904,7 +904,7 @@ BarWidget {
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   ShellIpc {
-    target: "seedcm.system-fps-show-global"
+    target: "seedcm.system-info-global"
     function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
     function openShortcutHelp(): void { root.openShortcutHelp() }

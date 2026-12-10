@@ -16,7 +16,7 @@ def build_mock_state() -> dict:
     ]
     return {
         "schema": 1,
-        "app": {"name": "system-fps-show", "version": __version__, "pid": 0},
+        "app": {"name": "system-info", "version": __version__, "pid": 0},
         "generated_at": round(now, 3),
         "uptime_s": 3600.0,
         "interval_ms": 500,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from system_fps_show import procnet
+from system_info import procnet
 
 
 SAMPLE = """State Recv-Q Send-Q Local Address:Port Peer Address:Port Process

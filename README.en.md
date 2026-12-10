@@ -1,4 +1,4 @@
-# system-fps-show
+# system-info
 
 [简体中文](README.md) | [English](README.en.md)
 
@@ -28,8 +28,8 @@ Two independent widgets for the Omarchy bar: **a global row in the top-right, a 
 Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc, make and iproute2 (ss is used for per-process TCP in the focus row). Everything installs under the current user; no sudo.
 
 ```bash
-git clone https://github.com/seedcm/system-fps-show.git
-cd system-fps-show
+git clone https://github.com/seedcm/system-info.git
+cd system-info
 ./install.sh
 ```
 
@@ -42,10 +42,10 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 The installer:
 
 1. builds 64-bit and 32-bit OpenGL / Vulkan probes;
-2. installs the daemon into `~/.local/lib/system-fps-show`;
-3. installs `fps-show` and `fps-launch`;
-4. installs and starts `system-fps-show.service` (systemd user service);
-5. installs two plugins: `seedcm.system-fps-show` after the workspaces on the left, and `seedcm.system-fps-show-global` at the start of the right section;
+2. installs the daemon into `~/.local/lib/system-info`;
+3. installs `system-info` and `system-info-launch`;
+4. installs and starts `system-info.service` (systemd user service);
+5. installs two plugins: `seedcm.system-info` after the workspaces on the left, and `seedcm.system-info-global` at the start of the right section;
 6. idempotently appends the `Super+Alt+…` shortcuts to `~/.config/hypr/bindings.lua`.
 
 Options:
@@ -61,8 +61,8 @@ PREFIX=/opt ./install.sh      # custom prefix
 Then check the installation:
 
 ```bash
-fps-show doctor
-fps-show status
+system-info doctor
+system-info status
 ```
 
 ## Usage
@@ -71,13 +71,13 @@ fps-show status
 
 Two independent widgets:
 
-**Top-right: global row** (`seedcm.system-fps-show-global`)
+**Top-right: global row** (`seedcm.system-info-global`)
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
 ```
 
-**Bottom-left: focus row** (`seedcm.system-fps-show`)
+**Bottom-left: focus row** (`seedcm.system-info`)
 
 ```text
 󰣆 eldenring.exe  󰟷 4242  󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
@@ -93,9 +93,9 @@ Two independent widgets:
 Open the overview from the CLI:
 
 ```bash
-omarchy-shell seedcm.system-fps-show toggle
-omarchy-shell seedcm.system-fps-show open
-omarchy-shell seedcm.system-fps-show close
+omarchy-shell seedcm.system-info toggle
+omarchy-shell seedcm.system-info open
+omarchy-shell seedcm.system-info close
 ```
 
 ### Display settings
@@ -120,17 +120,17 @@ Merged two-line mode (focus on top shown):
 Each row stores its settings in its own plugin entry in `~/.config/omarchy/shell.json` and hot-reloads. They can be set independently from the CLI:
 
 ```bash
-omarchy bar set seedcm.system-fps-show fontSize 14 --json
-omarchy bar set seedcm.system-fps-show gap 6 --json
-omarchy bar set seedcm.system-fps-show-global fontSize 12 --json
-omarchy bar set seedcm.system-fps-show-global showMem false --json
+omarchy bar set seedcm.system-info fontSize 14 --json
+omarchy bar set seedcm.system-info gap 6 --json
+omarchy bar set seedcm.system-info-global fontSize 12 --json
+omarchy bar set seedcm.system-info-global showMem false --json
 ```
 
 Restore the placement if it was moved:
 
 ```bash
-omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces
-omarchy bar move seedcm.system-fps-show-global --section right --index 0
+omarchy bar move seedcm.system-info --section left --after omarchy.workspaces
+omarchy bar move seedcm.system-info-global --section right --index 0
 ```
 
 ### Click for details
@@ -141,11 +141,11 @@ Left-click a specific metric in either row (CPU, GPU, disk, memory, network, res
 
 ### Keyboard shortcuts
 
-There is one entry key that opens a full-screen FPS shortcut panel, then a second-level key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
+There is one entry key that opens a full-screen System Info panel, then a second-level key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
 
 | Key | Action |
 | --- | --- |
-| `Super+Alt+P` | Open the FPS shortcut panel |
+| `Super+Alt+P` | Open the System Info panel |
 | `S` | Open display settings |
 | `O` | Open system overview |
 | `M / T` | Toggle merged rows / swap order |
@@ -166,7 +166,7 @@ The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F`
 
 Each metric has its own threshold. When exceeded, its block turns yellow with dark text. Set a value to `0` to disable that warning.
 
-Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-show-global` for the global row, `seedcm.system-fps-show` for the focus row.
+Each plugin reads thresholds from its own shell.json entry: `seedcm.system-info-global` for the global row, `seedcm.system-info` for the focus row.
 
 | Setting | Default | Plugin | Condition |
 | --- | ---: | --- | --- |
@@ -187,19 +187,19 @@ CPU temperature is the `coretemp` `Package id 0` package sensor and is device-wi
 
 ```bash
 # global row
-omarchy bar set seedcm.system-fps-show-global warnCpu 80
-omarchy bar set seedcm.system-fps-show-global warnGpu 85
-omarchy bar set seedcm.system-fps-show-global warnMem 85
-omarchy bar set seedcm.system-fps-show-global warnTemp 75
-omarchy bar set seedcm.system-fps-show-global warnDisk 80
-omarchy bar set seedcm.system-fps-show-global warnNetMBps 10
+omarchy bar set seedcm.system-info-global warnCpu 80
+omarchy bar set seedcm.system-info-global warnGpu 85
+omarchy bar set seedcm.system-info-global warnMem 85
+omarchy bar set seedcm.system-info-global warnTemp 75
+omarchy bar set seedcm.system-info-global warnDisk 80
+omarchy bar set seedcm.system-info-global warnNetMBps 10
 
 # focus row
-omarchy bar set seedcm.system-fps-show warnProcessCpu 250
-omarchy bar set seedcm.system-fps-show warnGpu 85
-omarchy bar set seedcm.system-fps-show warnTemp 75
-omarchy bar set seedcm.system-fps-show warnNetMBps 10
-omarchy bar set seedcm.system-fps-show warnFps 30
+omarchy bar set seedcm.system-info warnProcessCpu 250
+omarchy bar set seedcm.system-info warnGpu 85
+omarchy bar set seedcm.system-info warnTemp 75
+omarchy bar set seedcm.system-info warnNetMBps 10
+omarchy bar set seedcm.system-info warnFps 30
 ```
 
 Thresholds live in the plugin entry in `~/.config/omarchy/shell.json` and hot-reload.
@@ -229,48 +229,48 @@ The system does not expose “frames presented by this window” generally, so t
 Steam → game → Properties → Launch Options:
 
 ```text
-fps-launch %command%
+system-info-launch %command%
 ```
 
 It sets `LD_PRELOAD` for EGL/GLX and `VK_LAYER_PATH` + `VK_INSTANCE_LAYERS` for the Vulkan layer, and auto-detects 32-bit games. Force it if detection fails:
 
 ```bash
-FPS_SHOW_32=1 fps-launch %command%
+SYSTEM_INFO_32=1 system-info-launch %command%
 ```
 
 Native games:
 
 ```bash
-fps-launch ./MyGame
+system-info-launch ./MyGame
 ```
 
-Apps started without `fps-launch` show `--` instead of a made-up number. This is intentional.
+Apps started without `system-info-launch` show `--` instead of a made-up number. This is intentional.
 
 > Anti-cheat note: third-party Vulkan layers / `LD_PRELOAD` may conflict with anti-cheat. Use it for single-player/offline games only.
 
 ### CLI
 
 ```bash
-fps-show status              # readable snapshot
-fps-show status --json       # raw state.json
-fps-show doctor              # install / Hyprland / GPU / thermal / probe / bar checks
-fps-show daemon --once       # one sample, printed as JSON
-fps-show preview             # write mock state for UI work (stop the service first)
-fps-show preview --clear
-fps-show config --init       # create the config file
+system-info status              # readable snapshot
+system-info status --json       # raw state.json
+system-info doctor              # install / Hyprland / GPU / thermal / probe / bar checks
+system-info daemon --once       # one sample, printed as JSON
+system-info preview             # write mock state for UI work (stop the service first)
+system-info preview --clear
+system-info config --init       # create the config file
 ```
 
 Service:
 
 ```bash
-systemctl --user restart system-fps-show
-systemctl --user status system-fps-show
-journalctl --user -u system-fps-show -f
+systemctl --user restart system-info
+systemctl --user status system-info
+journalctl --user -u system-info -f
 ```
 
 ## Configuration
 
-`~/.config/system-fps-show/config.json` (all optional):
+`~/.config/system-info/config.json` (all optional):
 
 ```json
 {
@@ -301,7 +301,7 @@ Restart the service after changing it.
 | Metric | Source |
 | --- | --- |
 | Focused window, window size, display | Hyprland command socket |
-| FPS | OpenGL / Vulkan probes (`/dev/shm/system-fps-show/<pid>-<api>.bin`), then MangoHud logs |
+| FPS | OpenGL / Vulkan probes (`/dev/shm/system-info/<pid>-<api>.bin`), then MangoHud logs |
 | CPU | `/proc/stat`, `/proc/<pid>/stat`, `/proc/<pid>/status` |
 | CPU temperature / clocks | `/sys/class/hwmon`, `/sys/devices/system/cpu/cpufreq` |
 | GPU (Intel / AMD) | `drm-engine-*` deltas in `/proc/<pid>/fdinfo`; all-process fdinfo estimate for system utilisation; hwmon/sysfs temperatures and clocks |
@@ -311,23 +311,23 @@ Restart the service after changing it.
 | Network | `ss -tinp` TCP counters per focused PID; `/proc/net/dev` for the global row |
 | Fullscreen overlay | The focus plugin's separate `WlrLayer.Overlay` PanelWindow (focus row only) |
 
-State file: `$XDG_RUNTIME_DIR/system-fps-show/state.json`. Field reference: [docs/architecture.md](docs/architecture.md).
+State file: `$XDG_RUNTIME_DIR/system-info/state.json`. Field reference: [docs/architecture.md](docs/architecture.md).
 
 ## Troubleshooting
 
 ```bash
-fps-show doctor
-journalctl --user -u system-fps-show -f
+system-info doctor
+journalctl --user -u system-info -f
 ```
 
-- **No focus row**: `omarchy bar put seedcm.system-fps-show --section left --after omarchy.workspaces`.
-- **No global row**: `omarchy bar put seedcm.system-fps-show-global --section right --index 0`.
-- **Wrong placement**: `omarchy bar move seedcm.system-fps-show --section left --after omarchy.workspaces` and `omarchy bar move seedcm.system-fps-show-global --section right --index 0`.
-- **“Background service is not running”**: `systemctl --user start system-fps-show`.
+- **No focus row**: `omarchy bar put seedcm.system-info --section left --after omarchy.workspaces`.
+- **No global row**: `omarchy bar put seedcm.system-info-global --section right --index 0`.
+- **Wrong placement**: `omarchy bar move seedcm.system-info --section left --after omarchy.workspaces` and `omarchy bar move seedcm.system-info-global --section right --index 0`.
+- **“Background service is not running”**: `systemctl --user start system-info`.
 - **FPS stays at `--`**:
-  1. launch the game with `fps-launch %command%`;
-  2. `ls /dev/shm/system-fps-show/` should contain `<pid>-vulkan.bin` or `<pid>-opengl.bin`;
-  3. use `VK_LOADER_DEBUG=error fps-launch %command%` to inspect layer loading;
+  1. launch the game with `system-info-launch %command%`;
+  2. `ls /dev/shm/system-info/` should contain `<pid>-vulkan.bin` or `<pid>-opengl.bin`;
+  3. use `VK_LOADER_DEBUG=error system-info-launch %command%` to inspect layer loading;
   4. anti-cheat may block injection in online games; that is expected.
 - **GPU shows `--`**: the focused process may simply not use the GPU. Global NVIDIA data comes from `nvidia-smi`; Intel/AMD global utilisation is an fdinfo estimate.
 - **Temperature shows `--`**: that device exposes no hwmon sensor; common for Intel iGPUs.
@@ -337,19 +337,19 @@ journalctl --user -u system-fps-show -f
 ## Uninstall
 
 ```bash
-./uninstall.sh           # keep ~/.config/system-fps-show
+./uninstall.sh           # keep ~/.config/system-info
 ./uninstall.sh --purge   # remove config too
 ```
 
 ## Development
 
 ```text
-bin/fps-show           CLI / daemon entry point
-bin/fps-launch         launch a game with the probes
+bin/system-info           CLI / daemon entry point
+bin/system-info-launch         launch a game with the probes
 probe/                 C probes: OpenGL preload + Vulkan layer
 plugin/                bottom-left focus-row plugin (BarWidget.qml + i18n)
 plugin-global/         top-right global-row plugin (BarWidget.qml + i18n)
-src/system_fps_show/   daemon, /proc, GPU, thermal, FPS aggregation
+src/system_info/   daemon, /proc, GPU, thermal, FPS aggregation
 docs/                  architecture and FPS notes (Chinese)
 tests/                 Python unit tests
 ```
@@ -358,9 +358,9 @@ tests/                 Python unit tests
 make probe        # 64-bit probes
 make probe32      # 32-bit probes
 make test         # unit tests
-./bin/fps-show daemon --once
-omarchy plugin validate ~/.config/omarchy/plugins/seedcm.system-fps-show
-omarchy agent look plugin ~/.config/omarchy/plugins/seedcm.system-fps-show
+./bin/system-info daemon --once
+omarchy plugin validate ~/.config/omarchy/plugins/seedcm.system-info
+omarchy agent look plugin ~/.config/omarchy/plugins/seedcm.system-info
 ```
 
 Probe internals: [docs/fps.md](docs/fps.md). State schema and architecture: [docs/architecture.md](docs/architecture.md).

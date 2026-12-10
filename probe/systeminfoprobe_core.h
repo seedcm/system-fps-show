@@ -1,6 +1,6 @@
 /* Shared-memory frame counter written by the OpenGL and Vulkan probes. */
-#ifndef FPSPROBE_CORE_H
-#define FPSPROBE_CORE_H
+#ifndef SYSINFOP_CORE_H
+#define SYSINFOP_CORE_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -11,7 +11,7 @@
 #define FPS_PROBE_API_VK 2
 
 typedef struct {
-  char magic[8];                 /* "FPSPROBE" */
+  char magic[8];                 /* "SYSINFOP" */
   uint32_t version;
   uint32_t api;
   int32_t pid;

@@ -1,4 +1,4 @@
-"""User configuration, loaded from ~/.config/system-fps-show/config.json."""
+"""User configuration, loaded from ~/.config/system-info/config.json."""
 
 from __future__ import annotations
 

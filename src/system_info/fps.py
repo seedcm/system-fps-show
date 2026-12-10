@@ -18,7 +18,7 @@ from typing import Iterable
 from . import paths, procfs
 from .util import median, read_text
 
-MAGIC = b"FPSPROBE"
+MAGIC = b"SYSINFOP"
 VERSION = 1
 RING = 512
 # magic, version, api, pid, ring, start_ns, seq, total, ring[], index, reserved, api_name

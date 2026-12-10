@@ -6,15 +6,15 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 for candidate in (
-    os.path.join(HERE, "..", "lib", "system-fps-show"),
+    os.path.join(HERE, "..", "lib", "system-info"),
     os.path.join(HERE, "..", "src"),
     os.path.join(HERE, "..", "..", "src"),
 ):
-    package = os.path.join(candidate, "system_fps_show")
+    package = os.path.join(candidate, "system_info")
     if os.path.isdir(package):
         sys.path.insert(0, os.path.abspath(candidate))
         break
 
-from system_fps_show.cli import main  # noqa: E402
+from system_info.cli import main  # noqa: E402
 
 raise SystemExit(main())

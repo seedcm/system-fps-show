@@ -1,6 +1,6 @@
 /* A Vulkan layer that counts vkQueuePresentKHR calls.
  *
- * Loaded through VK_LAYER_PATH + VK_INSTANCE_LAYERS (see fps-launch), so it
+ * Loaded through VK_LAYER_PATH + VK_INSTANCE_LAYERS (see system-info-launch), so it
  * only lives in processes that asked for it. Present is counted at the top of
  * the chain and then forwarded to the next layer / the driver.
  */
@@ -8,7 +8,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "fpsprobe_core.h"
+#include "systeminfoprobe_core.h"
 #include "vk_min.h"
 
 #define MAX_DEVICES 16
@@ -38,7 +38,7 @@ static PFN_vkGetInstanceProcAddr g_next_gipa = NULL;
 static PFN_vkGetDeviceProcAddr g_next_gdpa = NULL;
 static VkInstance g_instance = NULL;
 
-__attribute__((constructor)) static void fpsprobe_vk_init(void) {
+__attribute__((constructor)) static void systeminfoprobe_vk_init(void) {
   fps_probe_init("vulkan", FPS_PROBE_API_VK);
 }
 

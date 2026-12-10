@@ -3,7 +3,7 @@ from __future__ import annotations
 import time
 import unittest
 
-from system_fps_show.hyprland import Hyprland
+from system_info.hyprland import Hyprland
 
 
 class MonitorSelectionTest(unittest.TestCase):

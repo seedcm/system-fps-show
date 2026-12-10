@@ -11,7 +11,7 @@ import qs.Ui
 // state.json and never shells out once per tick.
 BarWidget {
   id: root
-  moduleName: "seedcm.system-fps-show"
+  moduleName: "seedcm.system-info"
 
   property var snapshot: ({})
   property bool hasSnapshot: false
@@ -20,7 +20,7 @@ BarWidget {
   property double clockNow: Date.now()
 
   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ""
-  readonly property string statePath: runtimeDir ? runtimeDir + "/system-fps-show/state.json" : ""
+  readonly property string statePath: runtimeDir ? runtimeDir + "/system-info/state.json" : ""
 
   readonly property var win: hasSnapshot ? (snapshot.window || null) : null
   readonly property var proc: hasSnapshot ? (snapshot.process || ({})) : ({})
@@ -331,8 +331,8 @@ BarWidget {
   }
 
   function headerDetail() {
-    if (!fresh) return "system-fps-show.service"
-    if (!win) return "system-fps-show"
+    if (!fresh) return "system-info.service"
+    if (!win) return "system-info"
     var detail = String(win.class || "")
     var processName = String(proc.name || "")
     if (processName !== "" && processName !== detail)
@@ -522,17 +522,17 @@ BarWidget {
 
   function copyLaunch() {
     if (!root.bar) return
-    root.bar.run("printf '%s' 'fps-launch %command%' | wl-copy")
+    root.bar.run("printf '%s' 'system-info-launch %command%' | wl-copy")
     copied = true
     copiedTimer.restart()
   }
 
   function startDaemon() {
-    if (root.bar) root.bar.run("systemctl --user start system-fps-show.service")
+    if (root.bar) root.bar.run("systemctl --user start system-info.service")
   }
 
   function restartDaemon() {
-    if (root.bar) root.bar.run("systemctl --user restart system-fps-show.service")
+    if (root.bar) root.bar.run("systemctl --user restart system-info.service")
   }
 
   function refresh() {
@@ -555,19 +555,19 @@ BarWidget {
     }
     var command = commands[key]
     if (command)
-      root.bar.run("omarchy-shell seedcm.system-fps-show-global " + command)
+      root.bar.run("omarchy-shell seedcm.system-info-global " + command)
   }
 
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   // Reachable from a keybinding:
-  //   omarchy-shell seedcm.system-fps-show toggle
+  //   omarchy-shell seedcm.system-info toggle
   ShellIpc {
-    target: "seedcm.system-fps-show"
+    target: "seedcm.system-info"
 
-    function toggle(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo") }
-    function open(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo") }
-    function close(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-fps-show-global close") }
+    function toggle(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-info-global openInfo") }
+    function open(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-info-global openInfo") }
+    function close(): void { if (root.bar) root.bar.run("omarchy-shell seedcm.system-info-global close") }
     function refresh(): void { root.refresh() }
   }
 
@@ -610,9 +610,9 @@ BarWidget {
     onClicked: function(mouse) {
       if (!root.bar) return
       if (mouse.button === Qt.LeftButton)
-        root.bar.run("omarchy-shell seedcm.system-fps-show-global openInfo")
+        root.bar.run("omarchy-shell seedcm.system-info-global openInfo")
       else if (mouse.button === Qt.RightButton)
-        root.bar.run("omarchy-shell seedcm.system-fps-show-global openSettings")
+        root.bar.run("omarchy-shell seedcm.system-info-global openSettings")
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
@@ -1034,7 +1034,7 @@ BarWidget {
       onClicked: function(mouse) {
         if (mouse.button === Qt.RightButton) {
           if (root.bar)
-            root.bar.run("omarchy-shell seedcm.system-fps-show-global openSettings")
+            root.bar.run("omarchy-shell seedcm.system-info-global openSettings")
         } else {
           root.openFocusDetail(metric.metricKey)
         }

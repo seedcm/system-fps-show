@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import os
 
-APP_NAME = "system-fps-show"
-PLUGIN_ID = "seedcm.system-fps-show"
-GLOBAL_PLUGIN_ID = "seedcm.system-fps-show-global"
+APP_NAME = "system-info"
+PLUGIN_ID = "seedcm.system-info"
+GLOBAL_PLUGIN_ID = "seedcm.system-info-global"
 STATE_FILE = "state.json"
 
 
@@ -38,7 +38,7 @@ def lock_path() -> str:
 
 
 def shm_dir() -> str:
-    path = os.environ.get("FPS_SHOW_SHM_DIR") or "/dev/shm/system-fps-show"
+    path = os.environ.get("SYSTEM_INFO_SHM_DIR") or "/dev/shm/system-info"
     return _ensure_dir(path)
 
 
@@ -57,8 +57,8 @@ def data_home() -> str:
 
 def install_root() -> str:
     """Where install.sh puts the Python package and probes."""
-    return os.environ.get("FPS_SHOW_ROOT") or os.path.expanduser(
-        "~/.local/lib/system-fps-show"
+    return os.environ.get("SYSTEM_INFO_ROOT") or os.path.expanduser(
+        "~/.local/lib/system-info"
     )
 
 

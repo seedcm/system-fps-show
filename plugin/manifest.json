@@ -1,15 +1,19 @@
 {
   "schemaVersion": 1,
-  "id": "seedcm.system-fps-show",
-  "name": "FPS & system monitor",
+  "id": "seedcm.system-info",
+  "name": "System Info",
   "version": "1.0.0",
   "author": "seedcm",
-  "description": "Focused-window FPS, CPU, GPU, memory, disk and resolution in the bar",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "description": "Focused-window FPS, CPU, GPU, memory, network and resolution in the bar",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
-    "displayName": "FPS & system monitor",
-    "description": "Focused-window FPS, CPU, GPU, memory, disk and resolution",
+    "displayName": "System Info",
+    "description": "Focused-window FPS, CPU, GPU, memory, network and resolution",
     "category": "System",
     "allowMultiple": false,
     "defaultSection": "right"
