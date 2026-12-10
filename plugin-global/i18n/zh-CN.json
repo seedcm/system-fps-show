@@ -42,5 +42,7 @@
   "shortcutExit": "Super+Alt+C 关闭",
   "shortcutClick": "点击背景或按 Super+Alt+C 关闭",
   "order": "顺序",
-  "items": "显示项"
+  "items": "显示项",
+  "fpsLaunchHint": "FPS 需要以 fps-launch 启动；Steam 启动选项填 fps-launch %command%",
+  "cores": "核"
 }

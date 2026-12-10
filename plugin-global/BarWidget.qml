@@ -466,8 +466,9 @@ BarWidget {
       lines.push("system " + fmt(cpu.system_percent, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C  "
         + fmt(cpu.frequency_mhz, 0) + " MHz  " + fmt(cpu.cores, 0) + " cores")
       if (cpu.load) lines.push("load " + cpu.load.join(" / "))
-      lines.push("focus " + fmt(focusCpuValue, 1) + "%  RSS " + bytesShort(proc.rss_bytes)
-        + "  threads " + fmt(proc.threads, 0))
+      lines.push("focus " + fmt(focusCpuValue, 1) + "%  ("
+        + fmt(Number(focusCpuValue) / 100, 1) + " / " + fmt(cpu.cores, 0) + " cores)"
+        + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
     } else if (infoKey === "globalGpu") {
       var adapters = gpu.adapters || []
       for (var i = 0; i < adapters.length; i++) {
@@ -510,7 +511,9 @@ BarWidget {
       lines.push("pid " + String(win ? (win.pid || "—") : "—") + "  threads " + fmt(proc.threads, 0))
       lines.push("tree " + fmt(proc.pids_total, 0) + " pids  " + (proc.pids ? proc.pids.join(", ") : "—"))
     } else if (infoKey === "focusCpu") {
-      lines.push("focus " + fmt(focusCpuValue, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C"
+      lines.push("focus " + fmt(focusCpuValue, 1) + "%  ("
+        + fmt(Number(focusCpuValue) / 100, 1) + " / " + fmt(cpu.cores, 0) + " cores)"
+        + "  " + fmt(cpu.temperature_c, 0) + "°C"
         + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
       lines.push("device temperature is shared, not process-attributed")
     } else if (infoKey === "focusGpu") {
@@ -538,7 +541,7 @@ BarWidget {
           lines.push("history avg " + fmt(sum / hist.length, 1) + " FPS")
         }
       } else {
-        lines.push("FPS unavailable — launch with fps-launch %command%")
+        lines.push(strings.t("fpsLaunchHint"))
       }
     }
     return lines.join("\n")

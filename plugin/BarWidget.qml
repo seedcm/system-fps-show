@@ -297,6 +297,10 @@ BarWidget {
     var parts = [win ? (win.title || win.class || strings.t("noWindow")) : strings.t("noWindow")]
     if (hasFps) parts.push(strings.t("fps") + " " + fmt(fpsValue, 0))
     if (isNum(cpu.system_percent)) parts.push("CPU " + fmt(cpu.system_percent, 0) + "%")
+    if (isNum(cpu.process_percent) && proc && proc.pid)
+      parts.push("focus CPU " + fmt(cpu.process_percent, 0) + "% ("
+        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores") + ")")
+    if (!hasFps && fps.hint === "launch_probe") parts.push(strings.t("fpsLaunchHint"))
     if (isNum(cpu.temperature_c)) parts.push("CPU " + fmt(cpu.temperature_c, 0) + "°C")
     if (globalGpuPercent >= 0) parts.push("GPU " + fmt(globalGpuPercent, 0) + "%")
     if (globalGpuTemp >= 0) parts.push("GPU " + fmt(globalGpuTemp, 0) + "°C")
@@ -349,6 +353,9 @@ BarWidget {
     if (!fresh) return ""
     var parts = []
     if (isNum(cpu.system_percent)) parts.push(strings.t("system") + " " + fmt(cpu.system_percent, 1) + "%")
+    if (isNum(cpu.process_percent) && proc && proc.pid)
+      parts.push("focus " + fmt(cpu.process_percent, 1) + "% ("
+        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores") + ")")
     if (isNum(cpu.temperature_c)) parts.push(fmt(cpu.temperature_c, 0) + "°C")
     if (isNum(cpu.frequency_max_mhz)) parts.push(mhzText(cpu.frequency_max_mhz))
     if (isNum(cpu.frequency_cap_mhz)) parts.push("max " + mhzText(cpu.frequency_cap_mhz))

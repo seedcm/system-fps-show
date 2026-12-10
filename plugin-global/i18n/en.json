@@ -42,5 +42,7 @@
   "shortcutExit": "Super+Alt+C closes",
   "shortcutClick": "Click background or press Super+Alt+C to close",
   "order": "Order",
-  "items": "Items"
+  "items": "Items",
+  "fpsLaunchHint": "FPS requires fps-launch; set Steam launch options to fps-launch %command%",
+  "cores": "cores"
 }

@@ -40,5 +40,7 @@
   "swap": "交换",
   "busy": "忙碌",
   "vram": "显存",
-  "network": "网络"
+  "network": "网络",
+  "fpsLaunchHint": "FPS 需要以 fps-launch 启动；Steam 启动选项填 fps-launch %command%",
+  "cores": "核"
 }

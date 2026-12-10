@@ -40,5 +40,7 @@
   "swap": "Swap",
   "busy": "busy",
   "vram": "VRAM",
-  "network": "Network"
+  "network": "Network",
+  "fpsLaunchHint": "FPS requires fps-launch; set Steam launch options to fps-launch %command%",
+  "cores": "cores"
 }

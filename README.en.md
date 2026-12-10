@@ -172,6 +172,8 @@ Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-s
 | --- | ---: | --- | --- |
 | `warnCpu` | 90 | global | system CPU % |
 | `warnProcessCpu` | 300 | focus | focused process CPU % (multi-core sum, can exceed 100) |
+
+Focus CPU is summed per core: `856%` means 8.56 cores, about 39% of a 22-core machine. It is not the system-wide percentage shown on the right.
 | `warnGpu` | 90 | both | system GPU % or focused process GPU % |
 | `warnMem` | 90 | global | system memory used % |
 | `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |
