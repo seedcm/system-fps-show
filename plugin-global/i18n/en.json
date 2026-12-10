@@ -46,5 +46,7 @@
   "fpsLaunchHint": "FPS requires fps-launch; set Steam launch options to fps-launch %command%",
   "cores": "cores",
   "coreSum": "core sum",
-  "keyboardHint": "↑↓ select · ←→ adjust"
+  "keyboardHint": "↑↓ select · ←→ adjust · Enter toggle",
+  "onLabel": "On",
+  "offLabel": "Off"
 }

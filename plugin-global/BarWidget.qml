@@ -281,23 +281,27 @@ BarWidget {
 
   function executeShortcut(command) {
     root.shortcutHelpOpen = false
-    root.leaveShortcutMode()
     if (command === "settings") {
       root.openSettings()
     } else if (command === "overview") {
       Qt.callLater(function() { root.openInfo("") })
     } else if (command === "merge") {
+      root.leaveShortcutMode()
       root.setMerged(!root.merged)
     } else if (command === "order") {
+      root.leaveShortcutMode()
       root.setMergedOrder(root.mergedOrder === "focusTop" ? "globalTop" : "focusTop")
     } else if (command === "focusRow") {
+      root.leaveShortcutMode()
       root.setFlag("focus", "rowVisible", !root.showFocusRow)
     } else if (command === "globalRow") {
+      root.leaveShortcutMode()
       root.setFlag("global", "rowVisible", !root.showGlobalRow)
     } else if (command.indexOf("info:") === 0) {
       var key = command.substring(5)
       Qt.callLater(function() { root.openInfo(key) })
     } else if (command.indexOf("toggle:") === 0) {
+      root.leaveShortcutMode()
       var parts = command.split(":")
       var section = parts[1]
       var flag = parts[2]
@@ -684,100 +688,127 @@ BarWidget {
 
   function settingsRows() {
     var rows = []
-    function add(label, visible, left, right) {
-      if (visible) rows.push({ label: label, left: left, right: right })
+    var on = strings.t("onLabel")
+    var off = strings.t("offLabel")
+    function onOff(value) { return value ? on : off }
+    function add(label, state, left, right, activate) {
+      rows.push({ label: label, state: state, left: left, right: right, activate: activate })
     }
-    add(strings.t("mergeRows"), true,
-      function() { root.setMerged(false) },
-      function() { root.setMerged(true) })
-    add(strings.t("mergedView"), root.merged,
-      function() { root.setMergedOrder("globalTop") },
-      function() { root.setMergedOrder("focusTop") })
+    function focusToggle(flag) {
+      return function() { root.setFlag("focus", flag, !root.showFocusFlag(flag)) }
+    }
+    function globalToggle(flag, value) {
+      return function() { root.setFlag("global", flag, !value()) }
+    }
 
-    add(strings.t("focusRow") + " · " + strings.t("showFocusRow"), true,
+    add(strings.t("mergeRows"), onOff(root.merged),
+      function() { root.setMerged(false) },
+      function() { root.setMerged(true) },
+      function() { root.setMerged(!root.merged) })
+    if (root.merged) {
+      add(strings.t("mergedView"), root.mergedOrder === "focusTop" ? strings.t("focusTop") : strings.t("globalTop"),
+        function() { root.setMergedOrder("globalTop") },
+        function() { root.setMergedOrder("focusTop") },
+        function() { root.setMergedOrder(root.mergedOrder === "focusTop" ? "globalTop" : "focusTop") })
+    }
+
+    add(strings.t("focusRow") + " · " + strings.t("showFocusRow"), onOff(root.showFocusRow),
       function() { root.setFlag("focus", "rowVisible", false) },
-      function() { root.setFlag("focus", "rowVisible", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showName"), true,
+      function() { root.setFlag("focus", "rowVisible", true) },
+      function() { root.setFlag("focus", "rowVisible", !root.showFocusRow) })
+    add(strings.t("focusRow") + " · " + strings.t("showName"), onOff(root.showFocusFlag("showName")),
       function() { root.setFlag("focus", "showName", false) },
-      function() { root.setFlag("focus", "showName", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showPid"), true,
+      function() { root.setFlag("focus", "showName", true) }, focusToggle("showName"))
+    add(strings.t("focusRow") + " · PID", onOff(root.showFocusFlag("showPid")),
       function() { root.setFlag("focus", "showPid", false) },
-      function() { root.setFlag("focus", "showPid", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showCpu"), true,
+      function() { root.setFlag("focus", "showPid", true) }, focusToggle("showPid"))
+    add(strings.t("focusRow") + " · " + strings.t("showCpu"), onOff(root.showFocusFlag("showCpu")),
       function() { root.setFlag("focus", "showCpu", false) },
-      function() { root.setFlag("focus", "showCpu", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showGpu"), true,
+      function() { root.setFlag("focus", "showCpu", true) }, focusToggle("showCpu"))
+    add(strings.t("focusRow") + " · " + strings.t("showGpu"), onOff(root.showFocusFlag("showGpu")),
       function() { root.setFlag("focus", "showGpu", false) },
-      function() { root.setFlag("focus", "showGpu", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showNet"), true,
+      function() { root.setFlag("focus", "showGpu", true) }, focusToggle("showGpu"))
+    add(strings.t("focusRow") + " · " + strings.t("showNet"), onOff(root.showFocusFlag("showNet")),
       function() { root.setFlag("focus", "showNet", false) },
-      function() { root.setFlag("focus", "showNet", true) })
-    add(strings.t("focusRow") + " · " + strings.t("showFps"), true,
+      function() { root.setFlag("focus", "showNet", true) }, focusToggle("showNet"))
+    add(strings.t("focusRow") + " · " + strings.t("showFps"), onOff(root.showFocusFlag("showFps")),
       function() { root.setFlag("focus", "showFps", false) },
-      function() { root.setFlag("focus", "showFps", true) })
+      function() { root.setFlag("focus", "showFps", true) }, focusToggle("showFps"))
 
     if (!root.merged) {
-      add(strings.t("focusRow") + " · " + strings.t("gap"), true,
+      add(strings.t("focusRow") + " · " + strings.t("gap"), String(root.rowGap("focus")),
         function() { root.setRowNumber("focus", "gap", Math.max(0, root.rowGap("focus") - 2)) },
+        function() { root.setRowNumber("focus", "gap", Math.min(24, root.rowGap("focus") + 2)) },
         function() { root.setRowNumber("focus", "gap", Math.min(24, root.rowGap("focus") + 2)) })
-      add(strings.t("focusRow") + " · " + strings.t("fontSize"), true,
+      add(strings.t("focusRow") + " · " + strings.t("fontSize"), String(root.rowFont("focus")),
         function() { root.setRowNumber("focus", "fontSize", Math.max(9, root.rowFont("focus") - 1)) },
+        function() { root.setRowNumber("focus", "fontSize", Math.min(16, root.rowFont("focus") + 1)) },
         function() { root.setRowNumber("focus", "fontSize", Math.min(16, root.rowFont("focus") + 1)) })
-      add(strings.t("focusRow") + " · " + strings.t("refresh"), true,
+      add(strings.t("focusRow") + " · " + strings.t("refresh"), String(root.rowRefresh("focus")) + " ms",
         function() { root.setRowNumber("focus", "refreshMs", root.previousRefresh(root.rowRefresh("focus"))) },
+        function() { root.setRowNumber("focus", "refreshMs", root.nextRefresh(root.rowRefresh("focus"))) },
         function() { root.setRowNumber("focus", "refreshMs", root.nextRefresh(root.rowRefresh("focus"))) })
     }
 
-    add(strings.t("globalRow") + " · " + strings.t("showGlobalRow"), true,
+    add(strings.t("globalRow") + " · " + strings.t("showGlobalRow"), onOff(root.showGlobalRow),
       function() { root.setFlag("global", "rowVisible", false) },
-      function() { root.setFlag("global", "rowVisible", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showCpu"), true,
+      function() { root.setFlag("global", "rowVisible", true) },
+      function() { root.setFlag("global", "rowVisible", !root.showGlobalRow) })
+    add(strings.t("globalRow") + " · " + strings.t("showCpu"), onOff(root.showCpu),
       function() { root.setFlag("global", "showCpu", false) },
-      function() { root.setFlag("global", "showCpu", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showGpu"), true,
+      function() { root.setFlag("global", "showCpu", true) }, globalToggle("showCpu", function() { return root.showCpu }))
+    add(strings.t("globalRow") + " · " + strings.t("showGpu"), onOff(root.showGpu),
       function() { root.setFlag("global", "showGpu", false) },
-      function() { root.setFlag("global", "showGpu", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showDisk"), true,
+      function() { root.setFlag("global", "showGpu", true) }, globalToggle("showGpu", function() { return root.showGpu }))
+    add(strings.t("globalRow") + " · " + strings.t("showDisk"), onOff(root.showDisk),
       function() { root.setFlag("global", "showDisk", false) },
-      function() { root.setFlag("global", "showDisk", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showMem"), true,
+      function() { root.setFlag("global", "showDisk", true) }, globalToggle("showDisk", function() { return root.showDisk }))
+    add(strings.t("globalRow") + " · " + strings.t("showMem"), onOff(root.showMem),
       function() { root.setFlag("global", "showMem", false) },
-      function() { root.setFlag("global", "showMem", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showNet"), true,
+      function() { root.setFlag("global", "showMem", true) }, globalToggle("showMem", function() { return root.showMem }))
+    add(strings.t("globalRow") + " · " + strings.t("showNet"), onOff(root.showNet),
       function() { root.setFlag("global", "showNet", false) },
-      function() { root.setFlag("global", "showNet", true) })
-    add(strings.t("globalRow") + " · " + strings.t("showRes"), true,
+      function() { root.setFlag("global", "showNet", true) }, globalToggle("showNet", function() { return root.showNet }))
+    add(strings.t("globalRow") + " · " + strings.t("showRes"), onOff(root.showRes),
       function() { root.setFlag("global", "showRes", false) },
-      function() { root.setFlag("global", "showRes", true) })
+      function() { root.setFlag("global", "showRes", true) }, globalToggle("showRes", function() { return root.showRes }))
 
     if (!root.merged) {
-      add(strings.t("globalRow") + " · " + strings.t("gap"), true,
+      add(strings.t("globalRow") + " · " + strings.t("gap"), String(root.rowGap("global")),
         function() { root.setRowNumber("global", "gap", Math.max(0, root.rowGap("global") - 2)) },
+        function() { root.setRowNumber("global", "gap", Math.min(24, root.rowGap("global") + 2)) },
         function() { root.setRowNumber("global", "gap", Math.min(24, root.rowGap("global") + 2)) })
-      add(strings.t("globalRow") + " · " + strings.t("fontSize"), true,
+      add(strings.t("globalRow") + " · " + strings.t("fontSize"), String(root.rowFont("global")),
         function() { root.setRowNumber("global", "fontSize", Math.max(9, root.rowFont("global") - 1)) },
+        function() { root.setRowNumber("global", "fontSize", Math.min(16, root.rowFont("global") + 1)) },
         function() { root.setRowNumber("global", "fontSize", Math.min(16, root.rowFont("global") + 1)) })
-      add(strings.t("globalRow") + " · " + strings.t("refresh"), true,
+      add(strings.t("globalRow") + " · " + strings.t("refresh"), String(root.rowRefresh("global")) + " ms",
         function() { root.setRowNumber("global", "refreshMs", root.previousRefresh(root.rowRefresh("global"))) },
+        function() { root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global"))) },
         function() { root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global"))) })
     } else {
-      add(strings.t("mergedView") + " · " + strings.t("gap"), true,
+      add(strings.t("mergedView") + " · " + strings.t("gap"), String(root.rowGap("global")),
         function() { root.setSharedNumber("gap", Math.max(0, root.rowGap("global") - 2)) },
+        function() { root.setSharedNumber("gap", Math.min(24, root.rowGap("global") + 2)) },
         function() { root.setSharedNumber("gap", Math.min(24, root.rowGap("global") + 2)) })
-      add(strings.t("mergedView") + " · " + strings.t("fontSize"), true,
+      add(strings.t("mergedView") + " · " + strings.t("fontSize"), String(root.rowFont("global")),
         function() { root.setSharedNumber("fontSize", Math.max(9, root.rowFont("global") - 1)) },
+        function() { root.setSharedNumber("fontSize", Math.min(16, root.rowFont("global") + 1)) },
         function() { root.setSharedNumber("fontSize", Math.min(16, root.rowFont("global") + 1)) })
-      add(strings.t("mergedView") + " · " + strings.t("refresh"), true,
+      add(strings.t("mergedView") + " · " + strings.t("refresh"), String(root.rowRefresh("global")) + " ms",
         function() { root.setSharedNumber("refreshMs", root.previousRefresh(root.rowRefresh("global"))) },
+        function() { root.setSharedNumber("refreshMs", root.nextRefresh(root.rowRefresh("global"))) },
         function() { root.setSharedNumber("refreshMs", root.nextRefresh(root.rowRefresh("global"))) })
     }
 
-    add(strings.t("dock") + " · " + strings.t("globalRow"), true,
+    add(strings.t("dock") + " · " + strings.t("globalRow"), root.dockGlobal === "left" ? strings.t("left") : strings.t("right"),
       function() { root.moveDock("seedcm.system-fps-show-global", "left") },
-      function() { root.moveDock("seedcm.system-fps-show-global", "right") })
-    add(strings.t("dock") + " · " + strings.t("focusRow"), true,
+      function() { root.moveDock("seedcm.system-fps-show-global", "right") },
+      function() { root.moveDock("seedcm.system-fps-show-global", root.dockGlobal === "left" ? "right" : "left") })
+    add(strings.t("dock") + " · " + strings.t("focusRow"), root.dockFocus === "left" ? strings.t("left") : strings.t("right"),
       function() { root.moveDock("seedcm.system-fps-show", "left") },
-      function() { root.moveDock("seedcm.system-fps-show", "right") })
+      function() { root.moveDock("seedcm.system-fps-show", "right") },
+      function() { root.moveDock("seedcm.system-fps-show", root.dockFocus === "left" ? "right" : "left") })
     return rows
   }
 
@@ -797,11 +828,20 @@ BarWidget {
     else row.right()
   }
 
+  function settingsActivate() {
+    var rows = root.settingsRows()
+    if (!rows.length) return
+    root.settingsSelection = Math.max(0, Math.min(rows.length - 1, root.settingsSelection))
+    var row = rows[root.settingsSelection]
+    if (row && row.activate) row.activate()
+  }
+
   function settingsLabel() {
     var rows = root.settingsRows()
     if (!rows.length) return ""
     root.settingsSelection = Math.max(0, Math.min(rows.length - 1, root.settingsSelection))
-    return rows[root.settingsSelection].label
+    var row = rows[root.settingsSelection]
+    return row.label + "：" + row.state
   }
 
   function enterSettingsMode() {
@@ -815,7 +855,6 @@ BarWidget {
   }
 
   function openSettings() {
-    leaveShortcutMode()
     settingsOpen = true
     infoOpen = false
     settingsSelection = 0
@@ -833,6 +872,7 @@ BarWidget {
   }
 
   function openShortcutHelp() {
+    settingsOpen = false
     shortcutSelection = 0
     shortcutHelpOpen = true
     enterShortcutMode()
@@ -892,6 +932,7 @@ BarWidget {
     function settingsDown(): void { root.settingsMove(1) }
     function settingsLeft(): void { root.settingsAdjust(-1) }
     function settingsRight(): void { root.settingsAdjust(1) }
+    function settingsEnter(): void { root.settingsActivate() }
     function closeShortcutHelp(): void { root.shortcutHelpOpen = false }
     function exitShortcutHelp(): void { root.exitShortcutHelp() }
     function close(): void { root.close() }
@@ -1145,7 +1186,7 @@ BarWidget {
     owner: root
     open: root.settingsOpen
     margin: Style.space(12)
-    contentWidth: settingsCard.fittedContentWidth(Style.space(440))
+    contentWidth: settingsCard.fittedContentWidth(Style.space(520))
     contentHeight: settingsCard.fittedContentHeight(settingsColumn.implicitHeight + Style.space(12))
 
     Column {
@@ -1178,246 +1219,23 @@ BarWidget {
           textFormat: Text.PlainText
           text: "▶ " + root.settingsLabel() + "   " + strings.t("keyboardHint")
           elide: Text.ElideRight
-          color: Commons.Color.accent
+          color: root.uiFg
           font.family: root.uiFont
           font.pixelSize: Style.font.bodySmall
           font.bold: true
         }
       }
 
-      CheckRow {
-        width: parent.width
-        label: strings.t("mergeRows")
-        checked: root.merged
-        onToggled: root.setMerged(!root.merged)
-      }
-
-      Row {
-        width: parent.width
-        spacing: Style.space(6)
-        visible: root.merged
-
-        Button {
-          text: strings.t("globalTop")
-          selected: root.mergedOrder !== "focusTop"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.setMergedOrder("globalTop")
-        }
-        Button {
-          text: strings.t("focusTop")
-          selected: root.mergedOrder === "focusTop"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.setMergedOrder("focusTop")
-        }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: root.rowTitle("focus")
-        color: root.uiFg
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-        font.bold: true
-      }
-
-      Column {
-        width: parent.width
-        spacing: Style.space(1)
-
-        CheckRow { width: parent.width; label: strings.t("showFocusRow"); checked: root.showFocusRow; onToggled: root.setFlag("focus", "rowVisible", !root.showFocusRow) }
-        CheckRow { width: parent.width; label: strings.t("showName"); checked: root.showFocusFlag("showName"); onToggled: root.setFlag("focus", "showName", !root.showFocusFlag("showName")) }
-        CheckRow { width: parent.width; label: strings.t("showPid"); checked: root.showFocusFlag("showPid"); onToggled: root.setFlag("focus", "showPid", !root.showFocusFlag("showPid")) }
-        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showFocusFlag("showCpu"); onToggled: root.setFlag("focus", "showCpu", !root.showFocusFlag("showCpu")) }
-        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showFocusFlag("showGpu"); onToggled: root.setFlag("focus", "showGpu", !root.showFocusFlag("showGpu")) }
-        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showFocusFlag("showNet"); onToggled: root.setFlag("focus", "showNet", !root.showFocusFlag("showNet")) }
-        CheckRow { width: parent.width; label: strings.t("showFps"); checked: root.showFocusFlag("showFps"); onToggled: root.setFlag("focus", "showFps", !root.showFocusFlag("showFps")) }
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("gap")
-        value: String(root.rowGap("focus"))
-        onDecrease: root.setRowNumber("focus", "gap", Math.max(0, root.rowGap("focus") - 2))
-        onIncrease: root.setRowNumber("focus", "gap", Math.min(24, root.rowGap("focus") + 2))
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("fontSize")
-        value: String(root.rowFont("focus"))
-        onDecrease: root.setRowNumber("focus", "fontSize", Math.max(9, root.rowFont("focus") - 1))
-        onIncrease: root.setRowNumber("focus", "fontSize", Math.min(16, root.rowFont("focus") + 1))
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("refresh")
-        value: String(root.rowRefresh("focus")) + " ms"
-        onDecrease: root.setRowNumber("focus", "refreshMs", root.previousRefresh(root.rowRefresh("focus")))
-        onIncrease: root.setRowNumber("focus", "refreshMs", root.nextRefresh(root.rowRefresh("focus")))
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: root.rowTitle("global")
-        color: root.uiFg
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-        font.bold: true
-      }
-
-      Column {
-        width: parent.width
-        spacing: Style.space(1)
-
-        CheckRow { width: parent.width; label: strings.t("showGlobalRow"); checked: root.showGlobalRow; onToggled: root.setFlag("global", "rowVisible", !root.showGlobalRow) }
-        CheckRow { width: parent.width; label: strings.t("showCpu"); checked: root.showCpu; onToggled: root.setFlag("global", "showCpu", !root.showCpu) }
-        CheckRow { width: parent.width; label: strings.t("showGpu"); checked: root.showGpu; onToggled: root.setFlag("global", "showGpu", !root.showGpu) }
-        CheckRow { width: parent.width; label: strings.t("showDisk"); checked: root.showDisk; onToggled: root.setFlag("global", "showDisk", !root.showDisk) }
-        CheckRow { width: parent.width; label: strings.t("showMem"); checked: root.showMem; onToggled: root.setFlag("global", "showMem", !root.showMem) }
-        CheckRow { width: parent.width; label: strings.t("showNet"); checked: root.showNet; onToggled: root.setFlag("global", "showNet", !root.showNet) }
-        CheckRow { width: parent.width; label: strings.t("showRes"); checked: root.showRes; onToggled: root.setFlag("global", "showRes", !root.showRes) }
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("gap")
-        value: String(root.rowGap("global"))
-        onDecrease: root.setRowNumber("global", "gap", Math.max(0, root.rowGap("global") - 2))
-        onIncrease: root.setRowNumber("global", "gap", Math.min(24, root.rowGap("global") + 2))
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("fontSize")
-        value: String(root.rowFont("global"))
-        onDecrease: root.setRowNumber("global", "fontSize", Math.max(9, root.rowFont("global") - 1))
-        onIncrease: root.setRowNumber("global", "fontSize", Math.min(16, root.rowFont("global") + 1))
-      }
-
-      Stepper {
-        visible: !root.merged
-        label: strings.t("refresh")
-        value: String(root.rowRefresh("global")) + " ms"
-        onDecrease: root.setRowNumber("global", "refreshMs", root.previousRefresh(root.rowRefresh("global")))
-        onIncrease: root.setRowNumber("global", "refreshMs", root.nextRefresh(root.rowRefresh("global")))
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        visible: root.merged
-        text: strings.t("mergedView")
-        color: Qt.darker(root.uiFg, 1.4)
-        font.family: root.uiFont
-        font.pixelSize: Style.font.bodySmall
-        font.bold: true
-      }
-
-      Stepper {
-        visible: root.merged
-        label: strings.t("gap")
-        value: String(root.rowGap("global"))
-        onDecrease: root.setSharedNumber("gap", Math.max(0, root.rowGap("global") - 2))
-        onIncrease: root.setSharedNumber("gap", Math.min(24, root.rowGap("global") + 2))
-      }
-
-      Stepper {
-        visible: root.merged
-        label: strings.t("fontSize")
-        value: String(root.rowFont("global"))
-        onDecrease: root.setSharedNumber("fontSize", Math.max(9, root.rowFont("global") - 1))
-        onIncrease: root.setSharedNumber("fontSize", Math.min(16, root.rowFont("global") + 1))
-      }
-
-      Stepper {
-        visible: root.merged
-        label: strings.t("refresh")
-        value: String(root.rowRefresh("global")) + " ms"
-        onDecrease: root.setSharedNumber("refreshMs", root.previousRefresh(root.rowRefresh("global")))
-        onIncrease: root.setSharedNumber("refreshMs", root.nextRefresh(root.rowRefresh("global")))
-      }
-
-      Row {
-        width: parent.width
-        spacing: Style.space(6)
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("dock")
-          color: Qt.darker(root.uiFg, 1.4)
-          font.family: root.uiFont
-          font.pixelSize: Style.font.bodySmall
-          width: Style.space(64)
-        }
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("globalRow")
-          color: root.uiFg
-          font.family: root.uiFont
-          font.pixelSize: Style.font.bodySmall
-        }
-        Button {
-          text: strings.t("left")
-          selected: root.dockGlobal === "left"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.moveDock("seedcm.system-fps-show-global", "left")
-        }
-        Button {
-          text: strings.t("right")
-          selected: root.dockGlobal === "right"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.moveDock("seedcm.system-fps-show-global", "right")
-        }
-      }
-
-      Row {
-        width: parent.width
-        spacing: Style.space(6)
-
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("dock")
-          color: Qt.darker(root.uiFg, 1.4)
-          font.family: root.uiFont
-          font.pixelSize: Style.font.bodySmall
-          width: Style.space(64)
-        }
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("focusRow")
-          color: root.uiFg
-          font.family: root.uiFont
-          font.pixelSize: Style.font.bodySmall
-        }
-        Button {
-          text: strings.t("left")
-          selected: root.dockFocus === "left"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.moveDock("seedcm.system-fps-show", "left")
-        }
-        Button {
-          text: strings.t("right")
-          selected: root.dockFocus === "right"
-          foreground: root.uiFg
-          fontSize: Style.font.bodySmall
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(3)
-          onClicked: root.moveDock("seedcm.system-fps-show", "right")
+      Repeater {
+        model: root.settingsRows()
+        delegate: SettingsLine {
+          label: modelData.label
+          state: modelData.state
+          selected: index === root.settingsSelection
+          onActivated: {
+            root.settingsSelection = index
+            root.settingsActivate()
+          }
         }
       }
 
@@ -1650,6 +1468,62 @@ BarWidget {
     return values[0]
   }
 
+  component SettingsLine: Rectangle {
+    id: settingLine
+    property string label: ""
+    property string state: ""
+    property bool selected: false
+    signal activated()
+    width: parent ? parent.width : 0
+    height: Style.space(26)
+    radius: Style.space(3)
+    color: selected ? Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.18) : "transparent"
+    border.color: selected ? Commons.Color.accent : "transparent"
+    border.width: selected ? 1 : 0
+
+    Row {
+      anchors.fill: parent
+      anchors.leftMargin: Style.space(6)
+      anchors.rightMargin: Style.space(6)
+      spacing: Style.space(6)
+
+      Text {
+        width: Style.space(16)
+        textFormat: Text.PlainText
+        text: settingLine.selected ? "▶" : ""
+        color: Commons.Color.accent
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+      }
+      Text {
+        width: parent.width - Style.space(16) - Style.space(100) - Style.space(24)
+        textFormat: Text.PlainText
+        text: settingLine.label
+        color: root.uiFg
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: settingLine.selected
+        elide: Text.ElideRight
+      }
+      Text {
+        width: Style.space(96)
+        textFormat: Text.PlainText
+        text: settingLine.state
+        color: settingLine.selected ? Commons.Color.accent : Qt.darker(root.uiFg, 1.35)
+        font.family: root.uiFont
+        font.pixelSize: Style.font.bodySmall
+        font.bold: settingLine.selected
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+      }
+    }
+
+    MouseArea {
+      anchors.fill: parent
+      onClicked: settingLine.activated()
+    }
+  }
+
   component ShortcutLine: Row {
     id: shortcut
     property string keys: ""
@@ -1673,7 +1547,7 @@ BarWidget {
         anchors.centerIn: parent
         textFormat: Text.PlainText
         text: shortcut.keys
-        color: shortcut.selected ? Qt.darker(root.uiFg, 2.0) : Commons.Color.accent
+        color: shortcut.selected ? "#101010" : Commons.Color.accent
         font.family: root.uiFont
         font.pixelSize: Style.font.caption
         font.bold: true
@@ -1688,6 +1562,7 @@ BarWidget {
       color: shortcut.selected ? Commons.Color.accent : root.uiFg
       font.family: root.uiFont
       font.pixelSize: Style.font.bodySmall
+      font.bold: shortcut.selected
       elide: Text.ElideRight
     }
   }

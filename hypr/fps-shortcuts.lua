@@ -8,6 +8,7 @@ hl.define_submap("fps-settings", function()
   o.bind("DOWN", "FPS 设置向下", "omarchy-shell seedcm.system-fps-show-global settingsDown")
   o.bind("LEFT", "FPS 设置减小", "omarchy-shell seedcm.system-fps-show-global settingsLeft")
   o.bind("RIGHT", "FPS 设置增大", "omarchy-shell seedcm.system-fps-show-global settingsRight")
+  o.bind("RETURN", "FPS 设置执行", "omarchy-shell seedcm.system-fps-show-global settingsEnter")
 end)
 
 hl.define_submap("fps-panel", function()
