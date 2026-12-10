@@ -142,6 +142,7 @@
 - `cpu.temperature_c`、`gpu.temperature_c`、`disk.temperature_c` 是设备级传感器读数；进程没有独立温度。`gpu.adapters[]` 保留每块显卡各自的温度/频率，便于区分 iGPU 与 dGPU。
 - `cpu.frequency_mhz` 是各策略当前频率的平均值，`frequency_max_mhz` 是当前最高核，`frequency_cap_mhz` 是硬件上限。
 - `disk.busy_percent` 是各整盘 `io_ticks` 增量除以时间后的最大值。
+- `cpu.cores_percent` 是每个逻辑核心的整机占用百分比；焦点 CPU 由 `process_percent/100` 得到核心当量，与总核数 `cpu.cores` 一起显示。
 - `network` 是整机统计（`scope: "system"`）；`network.process` 是焦点进程树的 TCP 统计（`scope: "process"`，`source: "ss"`），带 `sockets` 数量，单位字节/秒。
 
 前端只依赖 `schema`、`generated_at` 和上述字段；缺字段时全部按“无数据”处理，不假设后端版本。

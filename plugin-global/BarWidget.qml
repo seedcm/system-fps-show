@@ -197,14 +197,38 @@ BarWidget {
     return "󰟷 " + String(win.pid || "--")
   }
 
+  function coreCountText(value) {
+    var cores = Number(value) / 100
+    if (!isNum(value) || cores < 0) return "--"
+    return Math.abs(cores - Math.round(cores)) < 0.05 ? String(Math.round(cores)) : fmt(cores, 1)
+  }
+
+  function corePercentText() {
+    var values = cpu.cores_percent || []
+    if (!values.length) return ""
+    var lines = []
+    var row = []
+    for (var i = 0; i < values.length; i++) {
+      row.push((i < 10 ? " " : "") + String(i) + " " + (isNum(values[i]) ? fmt(values[i], 0) : "--") + "%")
+      if (row.length === 4 || i === values.length - 1) {
+        lines.push(row.join("   "))
+        row = []
+      }
+    }
+    return lines.join("
+")
+  }
+
   function focusCpuText() {
-    var value = focusCpuValue >= 0 ? fmt(focusCpuValue, 0) + "%" : "--"
-    return "󰘚 " + value + tempSuffix(cpu.temperature_c)
+    if (!(focusCpuValue >= 0)) return "󰘚 --"
+    return "󰘚 " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
+      + " " + fmt(focusCpuValue, 0) + "%" + tempSuffix(cpu.temperature_c)
   }
 
   function focusGpuText() {
-    var value = focusGpuValue >= 0 ? fmt(focusGpuValue, 0) + "%" : "--"
-    return "󰟽 " + value + tempSuffix(globalGpuTemp)
+    if (!(focusGpuValue >= 0)) return "󰟽 --"
+    var global = globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"
+    return "󰟽 " + fmt(focusGpuValue, 0) + "%/" + global + tempSuffix(globalGpuTemp)
   }
 
   function networkProcessList() {
@@ -466,9 +490,13 @@ BarWidget {
       lines.push("system " + fmt(cpu.system_percent, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C  "
         + fmt(cpu.frequency_mhz, 0) + " MHz  " + fmt(cpu.cores, 0) + " cores")
       if (cpu.load) lines.push("load " + cpu.load.join(" / "))
-      lines.push("focus " + fmt(focusCpuValue, 1) + "%  ("
-        + fmt(Number(focusCpuValue) / 100, 1) + " / " + fmt(cpu.cores, 0) + " cores)"
-        + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
+      lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
+        + " cores  " + fmt(focusCpuValue, 1) + "%  RSS " + bytesShort(proc.rss_bytes)
+        + "  threads " + fmt(proc.threads, 0))
+      if (root.corePercentText()) {
+        lines.push("system cores:")
+        lines.push(root.corePercentText())
+      }
     } else if (infoKey === "globalGpu") {
       var adapters = gpu.adapters || []
       for (var i = 0; i < adapters.length; i++) {
@@ -511,14 +539,17 @@ BarWidget {
       lines.push("pid " + String(win ? (win.pid || "—") : "—") + "  threads " + fmt(proc.threads, 0))
       lines.push("tree " + fmt(proc.pids_total, 0) + " pids  " + (proc.pids ? proc.pids.join(", ") : "—"))
     } else if (infoKey === "focusCpu") {
-      lines.push("focus " + fmt(focusCpuValue, 1) + "%  ("
-        + fmt(Number(focusCpuValue) / 100, 1) + " / " + fmt(cpu.cores, 0) + " cores)"
-        + "  " + fmt(cpu.temperature_c, 0) + "°C"
+      lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
+        + " cores  " + fmt(focusCpuValue, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C"
         + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
+      if (root.corePercentText()) {
+        lines.push("system cores:")
+        lines.push(root.corePercentText())
+      }
       lines.push("device temperature is shared, not process-attributed")
     } else if (infoKey === "focusGpu") {
-      lines.push("focus " + fmt(focusGpuValue, 1) + "%  VRAM " + bytesShort(gpu.memory_process_bytes)
-        + "  device " + fmt(globalGpuPercent, 1) + "%")
+      lines.push("focus " + fmt(focusGpuValue, 1) + "% / global " + fmt(globalGpuPercent, 1) + "%"
+        + "  VRAM " + bytesShort(gpu.memory_process_bytes))
       lines.push(String(gpu.name || "—"))
     } else if (infoKey === "focusNet") {
       if (netProcess.available !== true) {
@@ -725,8 +756,8 @@ BarWidget {
 
       BarMetric { metricKey: "focusName"; text: root.focusProcNameText(); bold: true; visible: root.showFocusName; fixedWidth: Math.round(131 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
       BarMetric { metricKey: "focusPid"; text: root.focusPidText(); visible: root.showFocusPid; fixedWidth: Math.round(72 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusCpu"; text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(89 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
-      BarMetric { metricKey: "focusGpu"; text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(80 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusCpu"; text: root.focusCpuText(); warning: root.warnFocusCpu; visible: root.showFocusCpu; fixedWidth: Math.round(155 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
+      BarMetric { metricKey: "focusGpu"; text: root.focusGpuText(); warning: root.warnFocusGpu; visible: root.showFocusGpu; fixedWidth: Math.round(125 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
       BarMetric { metricKey: "focusNet"; text: root.focusNetText(); warning: root.warnFocusNet; visible: root.showFocusNet; fixedWidth: Math.round(147 * root.mergedFocusScale); foreground: root.uiFg; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
       BarMetric { metricKey: "focusFps"; text: root.focusFpsText(); warning: root.warnFocusFps; visible: root.showFocusFps; fixedWidth: Math.round(47 * root.mergedFocusScale); foreground: Commons.Color.accent; fontSize: root.mergedFocusFont; rowHeight: root.mergedRowHeight }
     }

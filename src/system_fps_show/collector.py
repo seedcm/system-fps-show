@@ -80,6 +80,7 @@ class Collector:
         )
         self.process_cpu = procfs.ProcessCpuMeter()
         self.system_cpu = procfs.SystemCpuMeter()
+        self.per_core_cpu = procfs.PerCoreCpuMeter()
         self.disk_io = procfs.DiskIoMeter()
         self.network = procfs.NetworkMeter()
         self.process_network = ProcessNetworkMeter()
@@ -131,6 +132,7 @@ class Collector:
 
         process_cpu = self.process_cpu.sample(pids, now_ns) if pids else 0.0
         system_cpu = self.system_cpu.sample(now_ns)
+        core_cpu = self.per_core_cpu.sample(now_ns)
         memory = procfs.memory()
 
         if not self._thermal_at or now_ns - self._thermal_at >= 1_000_000_000:
@@ -260,6 +262,7 @@ class Collector:
                 "process_percent": round(process_cpu, 1),
                 "system_percent": round(system_cpu, 1),
                 "cores": procfs.CPU_COUNT,
+                "cores_percent": core_cpu,
                 "load": [round(value, 2) for value in load],
                 "temperature_c": cpu_temperature.celsius if cpu_temperature else None,
                 "temperature_label": cpu_temperature.label if cpu_temperature else None,

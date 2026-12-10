@@ -173,6 +173,8 @@ omarchy bar move seedcm.system-fps-show-global --section right --index 0
 | `warnProcessCpu` | 300 | focus | 焦点进程 CPU%（多核合计，可超过 100） |
 
 焦点 CPU 是按核心累计的进程占用，例如 `856%` = 8.56 个核心；22 核机器上相当于整机约 39%。它不是整机百分比，和右边的系统 CPU 不是同一口径。
+
+焦点 CPU 列显示 `核心当量/总核数 + 进程百分比`，例如 `12/22 1200%` 表示用了 12 个核心、进程累计 1200%；点击 CPU 详情会列出每个核心的整机占用百分比。焦点 GPU 列显示 `焦点窗口 GPU% / 整机 GPU%`。
 | `warnGpu` | 90 | 两者 | 整机 GPU%，或焦点进程 GPU% |
 | `warnMem` | 90 | global | 整机内存已用% |
 | `warnTemp` | 80 | 两者 | CPU / GPU / 硬盘温度 °C |

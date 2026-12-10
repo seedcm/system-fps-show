@@ -258,14 +258,22 @@ BarWidget {
     return "󰟷 " + String(win.pid || "--")
   }
 
+  function coreCountText(value) {
+    var cores = Number(value) / 100
+    if (!isNum(value) || cores < 0) return "--"
+    return Math.abs(cores - Math.round(cores)) < 0.05 ? String(Math.round(cores)) : fmt(cores, 1)
+  }
+
   function focusCpuText() {
-    var value = cpuValue >= 0 ? fmt(cpuValue, 0) + "%" : "--"
-    return "󰘚 " + value + tempSuffix(cpu.temperature_c)
+    if (!(cpuValue >= 0)) return "󰘚 --"
+    return "󰘚 " + coreCountText(cpuValue) + "/" + fmt(cpu.cores, 0)
+      + " " + fmt(cpuValue, 0) + "%" + tempSuffix(cpu.temperature_c)
   }
 
   function focusGpuText() {
-    var value = isNum(gpu.process_percent) ? fmt(gpu.process_percent, 0) + "%" : "--"
-    return "󰟽 " + value + tempSuffix(globalGpuTemp)
+    if (!isNum(gpu.process_percent)) return "󰟽 --"
+    var global = globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"
+    return "󰟽 " + fmt(gpu.process_percent, 0) + "%/" + global + tempSuffix(globalGpuTemp)
   }
 
   function focusDiskText() {
@@ -302,7 +310,10 @@ BarWidget {
         + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores") + ")")
     if (!hasFps && fps.hint === "launch_probe") parts.push(strings.t("fpsLaunchHint"))
     if (isNum(cpu.temperature_c)) parts.push("CPU " + fmt(cpu.temperature_c, 0) + "°C")
-    if (globalGpuPercent >= 0) parts.push("GPU " + fmt(globalGpuPercent, 0) + "%")
+    if (isNum(gpu.process_percent))
+      parts.push("GPU focus " + fmt(gpu.process_percent, 0) + "% / global "
+        + (globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"))
+    else if (globalGpuPercent >= 0) parts.push("GPU " + fmt(globalGpuPercent, 0) + "%")
     if (globalGpuTemp >= 0) parts.push("GPU " + fmt(globalGpuTemp, 0) + "°C")
     if (isNum(mem.system_percent)) parts.push("内存 " + fmt(mem.system_percent, 0) + "%")
     if (netProcess.available === true && Number(netProcess.sockets || 0) > 0)
@@ -378,7 +389,9 @@ BarWidget {
   function gpuDetail2() {
     if (!fresh) return ""
     var parts = []
-    if (isNum(gpu.system_percent)) parts.push(strings.t("system") + " " + fmt(gpu.system_percent, 1) + "%")
+    if (isNum(gpu.process_percent)) parts.push("focus " + fmt(gpu.process_percent, 1) + "% / global "
+      + (globalGpuPercent >= 0 ? fmt(globalGpuPercent, 1) + "%" : "--"))
+    else if (isNum(gpu.system_percent)) parts.push(strings.t("system") + " " + fmt(gpu.system_percent, 1) + "%")
     if (isNum(gpu.temperature_c)) parts.push(fmt(gpu.temperature_c, 0) + "°C")
     if (isNum(gpu.frequency_mhz)) parts.push(mhzText(gpu.frequency_mhz))
     if (isNum(gpu.memory_used_bytes) && isNum(gpu.memory_total_bytes))
@@ -954,14 +967,14 @@ BarWidget {
         metricKey: "focusCpu"; text: root.focusCpuText()
         warning: root.warnFocusCpu
         visible: root.showCpu
-        fixedWidth: root.showCpu ? Math.round(89 * root.fontScale) : 0
+        fixedWidth: root.showCpu ? Math.round(155 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {
         metricKey: "focusGpu"; text: root.focusGpuText()
         warning: root.warnFocusGpu
         visible: root.showGpu
-        fixedWidth: root.showGpu ? Math.round(80 * root.fontScale) : 0
+        fixedWidth: root.showGpu ? Math.round(125 * root.fontScale) : 0
         fontSize: root.metricFont
       }
       BarMetric {

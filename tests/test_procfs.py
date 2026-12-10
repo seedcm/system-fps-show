@@ -50,6 +50,14 @@ class ProcfsTest(unittest.TestCase):
         self.assertEqual(info.pid, os.getpid())
         self.assertGreater(info.rss_bytes, 0)
 
+    def test_per_core_cpu_shape(self) -> None:
+        rows = procfs.per_core_cpu_ticks()
+        self.assertGreater(len(rows), 0)
+        for busy, total in rows:
+            self.assertGreaterEqual(busy, 0)
+            self.assertGreater(total, 0)
+            self.assertLessEqual(busy, total)
+
     def test_system_memory_and_cpu(self) -> None:
         memory = procfs.memory()
         self.assertGreater(memory["total_bytes"], 0)

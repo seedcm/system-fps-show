@@ -320,6 +320,25 @@ def system_cpu_ticks() -> tuple[int, int]:
     return (total - idle, total)
 
 
+def per_core_cpu_ticks() -> list[tuple[int, int]]:
+    """Busy/total tick pairs for each cpuN row in /proc/stat."""
+    rows: list[tuple[int, int]] = []
+    try:
+        with open("/proc/stat", "r", encoding="ascii") as handle:
+            for line in handle:
+                fields = line.split()
+                if not fields or not fields[0].startswith("cpu") or fields[0] == "cpu":
+                    continue
+                values = [int(item) for item in fields[1:] if item.isdigit()]
+                if len(values) < 4:
+                    continue
+                idle = values[3] + (values[4] if len(values) > 4 else 0)
+                rows.append((sum(values) - idle, sum(values)))
+    except OSError:
+        return []
+    return rows
+
+
 def memory() -> dict[str, int]:
     values: dict[str, int] = {}
     try:
@@ -513,6 +532,32 @@ class SystemCpuMeter:
         if total_delta <= 0:
             return 0.0
         return max(0.0, min(100.0, busy_delta / total_delta * 100.0))
+
+
+class PerCoreCpuMeter:
+    """Per-core system CPU percentages from /proc/stat cpuN rows."""
+
+    def __init__(self) -> None:
+        self._previous: list[tuple[int, int]] | None = None
+
+    def sample(self, now_ns: int) -> list[float]:
+        current = per_core_cpu_ticks()
+        previous = self._previous
+        self._previous = current
+        if previous is None:
+            return [0.0 for _ in current]
+        result: list[float] = []
+        for index, (busy, total) in enumerate(current):
+            if index >= len(previous):
+                result.append(0.0)
+                continue
+            old_busy, old_total = previous[index]
+            delta_total = total - old_total
+            if delta_total <= 0:
+                result.append(0.0)
+                continue
+            result.append(round(max(0.0, min(100.0, (busy - old_busy) / delta_total * 100.0)), 1))
+        return result
 
 
 class DiskIoMeter:
