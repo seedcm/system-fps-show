@@ -22,6 +22,7 @@ BarWidget {
   property int panelGlobalIndex: 0
   property int panelViewIndex: 0
   property bool panelEditing: false
+  property int panelRevision: 0
   property real infoX: 0
   property real infoY: 0
   readonly property string appVersion: hasSnapshot && snapshot.app ? String(snapshot.app.version || "") : ""
@@ -37,6 +38,13 @@ BarWidget {
   property var focusEntry: ({})
   property string dockGlobal: "right"
   property string dockFocus: "left"
+
+  Timer {
+    interval: 500
+    running: root.shortcutHelpOpen
+    repeat: true
+    onTriggered: root.panelRevision += 1
+  }
 
   readonly property string statePath: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/system-info/state.json"
   readonly property string shellPath: (Quickshell.env("XDG_CONFIG_HOME")
@@ -301,6 +309,7 @@ BarWidget {
   }
 
   function panelColumns() {
+    var _revision = root.panelRevision
     var focus = []
     var global = []
     var f = strings.t("focusInfo")
@@ -324,9 +333,9 @@ BarWidget {
     return root.panelColumns()[0].length + root.panelColumns()[1].length
   }
 
-  function panelEntries() {
+  function panelEntries(column) {
     var columns = root.panelColumns()
-    return columns[0].concat(columns[1], columns[2])
+    return columns[Math.max(0, Math.min(2, column))] || []
   }
 
   function panelSwitch(delta) {
@@ -988,13 +997,18 @@ BarWidget {
 
   function openShortcutHelp() {
     settingsOpen = false
-    shortcutSelection = 0
+    panelColumn = 0
+    panelFocusIndex = 0
+    panelGlobalIndex = 0
+    panelViewIndex = 0
+    panelEditing = false
     shortcutHelpOpen = true
     enterShortcutMode()
   }
 
   function exitShortcutHelp() {
     shortcutHelpOpen = false
+    panelEditing = false
     leaveShortcutMode()
   }
 
