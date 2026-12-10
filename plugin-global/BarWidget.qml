@@ -234,40 +234,26 @@ BarWidget {
     return "󰟽 " + fmt(focusGpuValue, 0) + "%/" + global + tempSuffix(globalGpuTemp)
   }
 
-  function shortcutEntries() {
-    var e = []
-    function add(keys, label, command) { e.push({ keys: keys, label: label, command: command }) }
-    add("S", strings.t("settings"), "settings")
-    add("O", strings.t("overview"), "overview")
-    add("M", strings.t("mergeRows"), "merge")
-    add("T", strings.t("order"), "order")
-    add("J", strings.t("focusRow"), "focusRow")
-    add("K", strings.t("globalRow"), "globalRow")
-    add("1", strings.t("globalRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:globalCpu")
-    add("2", strings.t("globalRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:globalGpu")
-    add("3", strings.t("globalRow") + " · " + strings.t("disk") + " · " + strings.t("details"), "info:globalDisk")
-    add("4", strings.t("globalRow") + " · " + strings.t("memory") + " · " + strings.t("details"), "info:globalMem")
-    add("5", strings.t("globalRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:globalNet")
-    add("6", strings.t("globalRow") + " · " + strings.t("resolution") + " · " + strings.t("details"), "info:globalRes")
-    add("Shift+1", strings.t("focusRow") + " · " + strings.t("showName") + " · " + strings.t("details"), "info:focusName")
-    add("Shift+2", strings.t("focusRow") + " · PID · " + strings.t("details"), "info:focusPid")
-    add("Shift+3", strings.t("focusRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:focusCpu")
-    add("Shift+4", strings.t("focusRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:focusGpu")
-    add("Shift+5", strings.t("focusRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:focusNet")
-    add("Shift+6", strings.t("focusRow") + " · FPS · " + strings.t("details"), "info:focusFps")
-    add("Ctrl+1", strings.t("focusRow") + " · " + strings.t("showName"), "toggle:focus:showName")
-    add("Ctrl+2", strings.t("focusRow") + " · PID", "toggle:focus:showPid")
-    add("Ctrl+3", strings.t("focusRow") + " · " + strings.t("cpu"), "toggle:focus:showCpu")
-    add("Ctrl+4", strings.t("focusRow") + " · " + strings.t("gpu"), "toggle:focus:showGpu")
-    add("Ctrl+5", strings.t("focusRow") + " · " + strings.t("network"), "toggle:focus:showNet")
-    add("Ctrl+6", strings.t("focusRow") + " · FPS", "toggle:focus:showFps")
-    add("Ctrl+Shift+1", strings.t("globalRow") + " · " + strings.t("cpu"), "toggle:global:showCpu")
-    add("Ctrl+Shift+2", strings.t("globalRow") + " · " + strings.t("gpu"), "toggle:global:showGpu")
-    add("Ctrl+Shift+3", strings.t("globalRow") + " · " + strings.t("disk"), "toggle:global:showDisk")
-    add("Ctrl+Shift+4", strings.t("globalRow") + " · " + strings.t("memory"), "toggle:global:showMem")
-    add("Ctrl+Shift+5", strings.t("globalRow") + " · " + strings.t("network"), "toggle:global:showNet")
-    add("Ctrl+Shift+6", strings.t("globalRow") + " · " + strings.t("resolution"), "toggle:global:showRes")
-    return e
+  function panelEntries() {
+    var rows = root.settingsRows()
+    function action(label, command) {
+      var run = function() { root.executeShortcut(command) }
+      rows.push({ label: label, state: strings.t("pressEnter"), left: run, right: run, activate: run })
+    }
+    action(strings.t("overview"), "overview")
+    action(strings.t("globalRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:globalCpu")
+    action(strings.t("globalRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:globalGpu")
+    action(strings.t("globalRow") + " · " + strings.t("disk") + " · " + strings.t("details"), "info:globalDisk")
+    action(strings.t("globalRow") + " · " + strings.t("memory") + " · " + strings.t("details"), "info:globalMem")
+    action(strings.t("globalRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:globalNet")
+    action(strings.t("globalRow") + " · " + strings.t("resolution") + " · " + strings.t("details"), "info:globalRes")
+    action(strings.t("focusRow") + " · " + strings.t("showName") + " · " + strings.t("details"), "info:focusName")
+    action(strings.t("focusRow") + " · PID · " + strings.t("details"), "info:focusPid")
+    action(strings.t("focusRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:focusCpu")
+    action(strings.t("focusRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:focusGpu")
+    action(strings.t("focusRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:focusNet")
+    action(strings.t("focusRow") + " · FPS · " + strings.t("details"), "info:focusFps")
+    return rows
   }
 
   function flagCurrent(section, flag) {
@@ -309,28 +295,28 @@ BarWidget {
     }
   }
 
-  function shortcutMove(dx, dy) {
-    var count = root.shortcutEntries().length
+  function shortcutMove(dy) {
+    var count = root.panelEntries().length
     if (!count) return
-    var cols = 2
-    var row = Math.floor(root.shortcutSelection / cols)
-    var col = root.shortcutSelection % cols
-    var target = root.shortcutSelection
-    if (dx < 0) target = row * cols + Math.max(0, col - 1)
-    else if (dx > 0) target = Math.min(count - 1, row * cols + Math.min(cols - 1, col + 1))
-    else if (dy < 0 && row > 0) target = (row - 1) * cols + col
-    else if (dy > 0) {
-      var next = (row + 1) * cols + col
-      if (next < count) target = next
-    }
-    root.shortcutSelection = target
+    root.shortcutSelection = Math.max(0, Math.min(count - 1, root.shortcutSelection + dy))
+  }
+
+  function shortcutAdjust(delta) {
+    var entries = root.panelEntries()
+    if (!entries.length) return
+    root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
+    var entry = entries[root.shortcutSelection]
+    if (!entry) return
+    if (delta < 0) entry.left()
+    else entry.right()
   }
 
   function activateShortcutSelection() {
-    var entries = root.shortcutEntries()
+    var entries = root.panelEntries()
     if (!entries.length) return
     root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
-    root.executeShortcut(entries[root.shortcutSelection].command)
+    var entry = entries[root.shortcutSelection]
+    if (entry && entry.activate) entry.activate()
   }
 
   function networkProcessList() {
@@ -922,10 +908,10 @@ BarWidget {
     function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
     function openShortcutHelp(): void { root.openShortcutHelp() }
-    function shortcutUp(): void { root.shortcutMove(0, -1) }
-    function shortcutDown(): void { root.shortcutMove(0, 1) }
-    function shortcutLeft(): void { root.shortcutMove(-1, 0) }
-    function shortcutRight(): void { root.shortcutMove(1, 0) }
+    function shortcutUp(): void { root.shortcutMove(-1) }
+    function shortcutDown(): void { root.shortcutMove(1) }
+    function shortcutLeft(): void { root.shortcutAdjust(-1) }
+    function shortcutRight(): void { root.shortcutAdjust(1) }
     function shortcutEnter(): void { root.activateShortcutSelection() }
     function shortcutClose(): void { root.exitShortcutHelp() }
     function settingsUp(): void { root.settingsMove(-1) }
@@ -1009,7 +995,7 @@ BarWidget {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
     onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) root.openSettings()
+      if (mouse.button === Qt.RightButton) root.openShortcutHelp()
       else root.openInfo("")
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
@@ -1287,11 +1273,6 @@ BarWidget {
             root.exitShortcutHelp()
             return
           }
-          if (event.key === Qt.Key_S) {
-            event.accepted = true
-            root.activateShortcut(root.openSettings)
-            return
-          }
           if (event.key === Qt.Key_O) {
             event.accepted = true
             root.activateShortcut(function() { root.openInfo("") })
@@ -1416,16 +1397,32 @@ BarWidget {
             columnSpacing: Style.space(24)
             rowSpacing: Style.space(6)
 
-            Repeater {
-              model: root.shortcutEntries()
-              delegate: ShortcutLine {
-                keys: modelData.keys
+            ListView {
+              id: panelList
+              width: parent.width
+              height: Math.min(contentHeight, Style.space(520))
+              clip: true
+              model: root.panelEntries()
+              spacing: Style.space(2)
+              boundsBehavior: Flickable.StopAtBounds
+
+              delegate: SettingsLine {
+                width: ListView.view.width
                 label: modelData.label
+                state: modelData.state
                 selected: index === root.shortcutSelection
                 onActivated: {
                   root.shortcutSelection = index
-                  root.executeShortcut(modelData.command)
+                  root.activateShortcutSelection()
                 }
+              }
+            }
+
+            Connections {
+              target: root
+              function onShortcutSelectionChanged() {
+                if (root.shortcutHelpOpen && panelList.count > 0)
+                  panelList.positionViewAtIndex(root.shortcutSelection, ListView.Contain)
               }
             }
           }

@@ -36,9 +36,9 @@
   "showGlobalRow": "显示整机行",
   "mergedView": "合并外观（两行共用）",
   "details": "详情",
-  "shortcutHint": "快捷键：Super+Alt+P 打开面板 → S 设置 · O 概览 · M 合并 · T 顺序 · J/K 整行 · 1-6 整机详情 · Shift+1-6 焦点详情 · Ctrl+1-6 焦点项 · Ctrl+Shift+1-6 整机项 · Super+Alt+C 关闭",
+  "shortcutHint": "Super+Alt+P 打开设置与详情面板 · ↑↓ 选择 · ←→ 调整 · Enter 执行 · Esc 关闭 · Super+Alt+C 强制关闭",
   "shortcutTitle": "FPS 快捷键",
-  "shortcutSubtitle": "Super+Alt+P 打开 · ↑↓←→ 选择 · Enter 执行 · Esc 关闭",
+  "shortcutSubtitle": "↑↓ 选择 · ←→ 调整 · Enter 执行 · Esc 关闭",
   "shortcutExit": "Esc 关闭",
   "shortcutClick": "点击条目或背景关闭",
   "order": "顺序",
@@ -48,5 +48,6 @@
   "coreSum": "核累计",
   "keyboardHint": "↑↓ 选择 · ←→ 调整 · Enter 切换",
   "onLabel": "开",
-  "offLabel": "关"
+  "offLabel": "关",
+  "pressEnter": "Enter"
 }
