@@ -18,6 +18,7 @@ BarWidget {
   property bool settingsOpen: false
   property bool shortcutHelpOpen: false
   property int shortcutSelection: 0
+  property var panelModel: []
   property int settingsSelection: 0
   property double clockNow: Date.now()
   property string infoKey: ""
@@ -234,11 +235,21 @@ BarWidget {
     return "󰟽 " + fmt(focusGpuValue, 0) + "%/" + global + tempSuffix(globalGpuTemp)
   }
 
+  function refreshPanelModel() {
+    panelModel = panelEntries()
+    if (root.shortcutHelpOpen)
+      Qt.callLater(function() {
+        if (panelList.count > 0)
+          panelList.positionViewAtIndex(root.shortcutSelection, ListView.Contain)
+      })
+  }
+
   function panelEntries() {
     var rows = root.settingsRows()
     function action(label, command) {
       var run = function() { root.executeShortcut(command) }
-      rows.push({ label: label, state: strings.t("pressEnter"), left: run, right: run, activate: run })
+      var noop = function() {}
+      rows.push({ label: label, state: strings.t("pressEnter"), left: noop, right: noop, activate: run })
     }
     action(strings.t("overview"), "overview")
     action(strings.t("globalRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:globalCpu")
@@ -309,6 +320,7 @@ BarWidget {
     if (!entry) return
     if (delta < 0) entry.left()
     else entry.right()
+    refreshPanelModel()
   }
 
   function activateShortcutSelection() {
@@ -317,6 +329,7 @@ BarWidget {
     root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
     var entry = entries[root.shortcutSelection]
     if (entry && entry.activate) entry.activate()
+    if (root.shortcutHelpOpen) refreshPanelModel()
   }
 
   function networkProcessList() {
@@ -861,6 +874,7 @@ BarWidget {
     settingsOpen = false
     shortcutSelection = 0
     shortcutHelpOpen = true
+    refreshPanelModel()
     enterShortcutMode()
   }
 
@@ -1402,7 +1416,7 @@ BarWidget {
               width: parent.width
               height: Math.min(contentHeight, Style.space(520))
               clip: true
-              model: root.panelEntries()
+              model: root.panelModel
               spacing: Style.space(2)
               boundsBehavior: Flickable.StopAtBounds
 
@@ -1421,6 +1435,10 @@ BarWidget {
             Connections {
               target: root
               function onShortcutSelectionChanged() {
+                if (root.shortcutHelpOpen && panelList.count > 0)
+                  panelList.positionViewAtIndex(root.shortcutSelection, ListView.Contain)
+              }
+              function onPanelModelChanged() {
                 if (root.shortcutHelpOpen && panelList.count > 0)
                   panelList.positionViewAtIndex(root.shortcutSelection, ListView.Contain)
               }
