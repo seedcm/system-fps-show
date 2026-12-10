@@ -17,6 +17,7 @@ BarWidget {
   property bool infoOpen: false
   property bool settingsOpen: false
   property bool shortcutHelpOpen: false
+  property int shortcutSelection: 0
   property int settingsSelection: 0
   property double clockNow: Date.now()
   property string infoKey: ""
@@ -231,6 +232,101 @@ BarWidget {
     if (!(focusGpuValue >= 0)) return "󰟽 --"
     var global = globalGpuPercent >= 0 ? fmt(globalGpuPercent, 0) + "%" : "--"
     return "󰟽 " + fmt(focusGpuValue, 0) + "%/" + global + tempSuffix(globalGpuTemp)
+  }
+
+  function shortcutEntries() {
+    var e = []
+    function add(keys, label, command) { e.push({ keys: keys, label: label, command: command }) }
+    add("S", strings.t("settings"), "settings")
+    add("O", strings.t("overview"), "overview")
+    add("M", strings.t("mergeRows"), "merge")
+    add("T", strings.t("order"), "order")
+    add("J", strings.t("focusRow"), "focusRow")
+    add("K", strings.t("globalRow"), "globalRow")
+    add("1", strings.t("globalRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:globalCpu")
+    add("2", strings.t("globalRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:globalGpu")
+    add("3", strings.t("globalRow") + " · " + strings.t("disk") + " · " + strings.t("details"), "info:globalDisk")
+    add("4", strings.t("globalRow") + " · " + strings.t("memory") + " · " + strings.t("details"), "info:globalMem")
+    add("5", strings.t("globalRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:globalNet")
+    add("6", strings.t("globalRow") + " · " + strings.t("resolution") + " · " + strings.t("details"), "info:globalRes")
+    add("Shift+1", strings.t("focusRow") + " · " + strings.t("showName") + " · " + strings.t("details"), "info:focusName")
+    add("Shift+2", strings.t("focusRow") + " · PID · " + strings.t("details"), "info:focusPid")
+    add("Shift+3", strings.t("focusRow") + " · " + strings.t("cpu") + " · " + strings.t("details"), "info:focusCpu")
+    add("Shift+4", strings.t("focusRow") + " · " + strings.t("gpu") + " · " + strings.t("details"), "info:focusGpu")
+    add("Shift+5", strings.t("focusRow") + " · " + strings.t("network") + " · " + strings.t("details"), "info:focusNet")
+    add("Shift+6", strings.t("focusRow") + " · FPS · " + strings.t("details"), "info:focusFps")
+    add("Ctrl+1", strings.t("focusRow") + " · " + strings.t("showName"), "toggle:focus:showName")
+    add("Ctrl+2", strings.t("focusRow") + " · PID", "toggle:focus:showPid")
+    add("Ctrl+3", strings.t("focusRow") + " · " + strings.t("cpu"), "toggle:focus:showCpu")
+    add("Ctrl+4", strings.t("focusRow") + " · " + strings.t("gpu"), "toggle:focus:showGpu")
+    add("Ctrl+5", strings.t("focusRow") + " · " + strings.t("network"), "toggle:focus:showNet")
+    add("Ctrl+6", strings.t("focusRow") + " · FPS", "toggle:focus:showFps")
+    add("Ctrl+Shift+1", strings.t("globalRow") + " · " + strings.t("cpu"), "toggle:global:showCpu")
+    add("Ctrl+Shift+2", strings.t("globalRow") + " · " + strings.t("gpu"), "toggle:global:showGpu")
+    add("Ctrl+Shift+3", strings.t("globalRow") + " · " + strings.t("disk"), "toggle:global:showDisk")
+    add("Ctrl+Shift+4", strings.t("globalRow") + " · " + strings.t("memory"), "toggle:global:showMem")
+    add("Ctrl+Shift+5", strings.t("globalRow") + " · " + strings.t("network"), "toggle:global:showNet")
+    add("Ctrl+Shift+6", strings.t("globalRow") + " · " + strings.t("resolution"), "toggle:global:showRes")
+    return e
+  }
+
+  function flagCurrent(section, flag) {
+    if (section === "focus") return root.showFocusFlag(flag)
+    var values = {
+      showCpu: root.showCpu, showGpu: root.showGpu, showDisk: root.showDisk,
+      showMem: root.showMem, showNet: root.showNet, showRes: root.showRes
+    }
+    return values[flag] === true
+  }
+
+  function executeShortcut(command) {
+    root.shortcutHelpOpen = false
+    root.leaveShortcutMode()
+    if (command === "settings") {
+      root.openSettings()
+    } else if (command === "overview") {
+      Qt.callLater(function() { root.openInfo("") })
+    } else if (command === "merge") {
+      root.setMerged(!root.merged)
+    } else if (command === "order") {
+      root.setMergedOrder(root.mergedOrder === "focusTop" ? "globalTop" : "focusTop")
+    } else if (command === "focusRow") {
+      root.setFlag("focus", "rowVisible", !root.showFocusRow)
+    } else if (command === "globalRow") {
+      root.setFlag("global", "rowVisible", !root.showGlobalRow)
+    } else if (command.indexOf("info:") === 0) {
+      var key = command.substring(5)
+      Qt.callLater(function() { root.openInfo(key) })
+    } else if (command.indexOf("toggle:") === 0) {
+      var parts = command.split(":")
+      var section = parts[1]
+      var flag = parts[2]
+      root.setFlag(section, flag, !root.flagCurrent(section, flag))
+    }
+  }
+
+  function shortcutMove(dx, dy) {
+    var count = root.shortcutEntries().length
+    if (!count) return
+    var cols = 2
+    var row = Math.floor(root.shortcutSelection / cols)
+    var col = root.shortcutSelection % cols
+    var target = root.shortcutSelection
+    if (dx < 0) target = row * cols + Math.max(0, col - 1)
+    else if (dx > 0) target = Math.min(count - 1, row * cols + Math.min(cols - 1, col + 1))
+    else if (dy < 0 && row > 0) target = (row - 1) * cols + col
+    else if (dy > 0) {
+      var next = (row + 1) * cols + col
+      if (next < count) target = next
+    }
+    root.shortcutSelection = target
+  }
+
+  function activateShortcutSelection() {
+    var entries = root.shortcutEntries()
+    if (!entries.length) return
+    root.shortcutSelection = Math.max(0, Math.min(entries.length - 1, root.shortcutSelection))
+    root.executeShortcut(entries[root.shortcutSelection].command)
   }
 
   function networkProcessList() {
@@ -465,6 +561,7 @@ BarWidget {
   }
 
   function openInfo(metric) {
+    leaveShortcutMode()
     infoKey = typeof metric === "string" ? metric : ""
     infoOpen = true
     settingsOpen = false
@@ -718,18 +815,32 @@ BarWidget {
   }
 
   function openSettings() {
+    leaveShortcutMode()
     settingsOpen = true
     infoOpen = false
     settingsSelection = 0
     enterSettingsMode()
   }
 
+  function enterShortcutMode() {
+    if (root.bar)
+      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"fps-panel\")'")
+  }
+
+  function leaveShortcutMode() {
+    if (root.bar)
+      root.bar.run("hyprctl dispatch 'hl.dsp.submap(\"reset\")'")
+  }
+
   function openShortcutHelp() {
+    shortcutSelection = 0
     shortcutHelpOpen = true
+    enterShortcutMode()
   }
 
   function exitShortcutHelp() {
     shortcutHelpOpen = false
+    leaveShortcutMode()
   }
 
   function activateShortcut(action) {
@@ -757,6 +868,7 @@ BarWidget {
     settingsOpen = false
     shortcutHelpOpen = false
     leaveSettingsMode()
+    leaveShortcutMode()
   }
 
   function close() {
@@ -770,6 +882,12 @@ BarWidget {
     function openInfo(): void { root.openInfo("") }
     function openSettings(): void { root.openSettings() }
     function openShortcutHelp(): void { root.openShortcutHelp() }
+    function shortcutUp(): void { root.shortcutMove(0, -1) }
+    function shortcutDown(): void { root.shortcutMove(0, 1) }
+    function shortcutLeft(): void { root.shortcutMove(-1, 0) }
+    function shortcutRight(): void { root.shortcutMove(1, 0) }
+    function shortcutEnter(): void { root.activateShortcutSelection() }
+    function shortcutClose(): void { root.exitShortcutHelp() }
     function settingsUp(): void { root.settingsMove(-1) }
     function settingsDown(): void { root.settingsMove(1) }
     function settingsLeft(): void { root.settingsAdjust(-1) }
@@ -1480,16 +1598,18 @@ BarWidget {
             columnSpacing: Style.space(24)
             rowSpacing: Style.space(6)
 
-            ShortcutLine { keys: "S"; label: strings.t("settings") }
-            ShortcutLine { keys: "1…6"; label: strings.t("globalRow") + " · " + strings.t("details") }
-            ShortcutLine { keys: "O"; label: strings.t("overview") }
-            ShortcutLine { keys: "Shift+1…6"; label: strings.t("focusRow") + " · " + strings.t("details") }
-            ShortcutLine { keys: "M"; label: strings.t("mergeRows") }
-            ShortcutLine { keys: "Ctrl+1…6"; label: strings.t("focusRow") + " · " + strings.t("items") }
-            ShortcutLine { keys: "T"; label: strings.t("order") }
-            ShortcutLine { keys: "Ctrl+Shift+1…6"; label: strings.t("globalRow") + " · " + strings.t("items") }
-            ShortcutLine { keys: "J"; label: strings.t("focusRow") }
-            ShortcutLine { keys: "K"; label: strings.t("globalRow") }
+            Repeater {
+              model: root.shortcutEntries()
+              delegate: ShortcutLine {
+                keys: modelData.keys
+                label: modelData.label
+                selected: index === root.shortcutSelection
+                onActivated: {
+                  root.shortcutSelection = index
+                  root.executeShortcut(modelData.command)
+                }
+              }
+            }
           }
 
           Button {
@@ -1534,6 +1654,8 @@ BarWidget {
     id: shortcut
     property string keys: ""
     property string label: ""
+    property bool selected: false
+    signal activated()
     width: 330
     height: Style.space(24)
     spacing: Style.space(8)
@@ -1543,15 +1665,15 @@ BarWidget {
       height: Style.space(20)
       anchors.verticalCenter: parent.verticalCenter
       radius: Style.space(3)
-      color: Qt.rgba(0.16, 0.18, 0.22, 0.95)
+      color: shortcut.selected ? Commons.Color.accent : Qt.rgba(0.16, 0.18, 0.22, 0.95)
       border.color: Commons.Color.accent
-      border.width: 1
+      border.width: shortcut.selected ? 2 : 1
 
       Text {
         anchors.centerIn: parent
         textFormat: Text.PlainText
         text: shortcut.keys
-        color: Commons.Color.accent
+        color: shortcut.selected ? Qt.darker(root.uiFg, 2.0) : Commons.Color.accent
         font.family: root.uiFont
         font.pixelSize: Style.font.caption
         font.bold: true
@@ -1563,7 +1685,7 @@ BarWidget {
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       text: shortcut.label
-      color: root.uiFg
+      color: shortcut.selected ? Commons.Color.accent : root.uiFg
       font.family: root.uiFont
       font.pixelSize: Style.font.bodySmall
       elide: Text.ElideRight
