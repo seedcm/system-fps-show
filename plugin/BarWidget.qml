@@ -638,7 +638,7 @@ BarWidget {
     visible: root.underFullscreen && root.rowVisible
     screen: root.QsWindow.window ? root.QsWindow.window.screen : null
     color: "transparent"
-    WlrLayershell.namespace: "system-fps-overlay"
+    WlrLayershell.namespace: "system-info-overlay"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore

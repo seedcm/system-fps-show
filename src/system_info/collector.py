@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import os
-import time
 from typing import Any
 
-from . import __version__, paths, procfs, thermal
+from . import __version__, procfs, thermal
 from .config import Config
 from .fps import FpsReader
 from .gpu import GpuReader

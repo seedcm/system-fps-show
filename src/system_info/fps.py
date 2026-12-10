@@ -16,7 +16,7 @@ from glob import glob
 from typing import Iterable
 
 from . import paths, procfs
-from .util import median, read_text
+from .util import median
 
 MAGIC = b"SYSINFOP"
 VERSION = 1

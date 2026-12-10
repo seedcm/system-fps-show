@@ -13,7 +13,6 @@ from typing import Any
 
 from . import __version__, paths
 from .collector import Collector
-from .config import Config
 from .daemon import run_daemon
 from .mock import build_mock_state
 from .util import atomic_write_json, read_text
@@ -182,34 +181,40 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     state, fresh = load_state()
     _check(fresh, "state file is fresh", "start the daemon: systemctl --user start system-info")
     service = "unknown"
-    try:
-        result = subprocess.run(
-            ["systemctl", "--user", "is-active", "system-info.service"],
-            capture_output=True,
-            text=True,
-            timeout=2,
-            check=False,
-        )
-        service = result.stdout.strip() or "inactive"
-    except (OSError, subprocess.SubprocessError):
-        pass
-    _check(service == "active", f"user service is {service}")
+    if shutil.which("systemctl"):
+        try:
+            result = subprocess.run(
+                ["systemctl", "--user", "is-active", "system-info.service"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+                check=False,
+            )
+            service = result.stdout.strip() or "inactive"
+        except (OSError, subprocess.SubprocessError):
+            pass
+        _check(service == "active", f"user service is {service}", "start: systemctl --user start system-info")
+    else:
+        _info("systemd user service (optional)", "not installed; run: system-info daemon")
 
     try:
-        from .hyprland import Hyprland, HyprlandUnavailable
+        from .hyprland import Hyprland
 
         hypr = Hyprland()
         window = hypr.active_window()
         _check(True, f"Hyprland IPC ({hypr._resolve().signature})")
         _check(window is not None, "focused window is visible")
     except Exception as error:  # noqa: BLE001
-        _check(False, "Hyprland IPC", str(error))
+        _info("Hyprland IPC (optional)", str(error))
 
     try:
         from .gpu import discover_adapters
 
         adapters = discover_adapters()
-        _check(bool(adapters), "GPU adapters: " + ", ".join(adapter.name for adapter in adapters))
+        if adapters:
+            _check(True, "GPU adapters: " + ", ".join(adapter.name for adapter in adapters))
+        else:
+            _info("GPU adapters (optional)", "no DRM adapter discovered")
     except Exception as error:  # noqa: BLE001
         _check(False, "GPU discovery", str(error))
 
@@ -234,9 +239,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     root = paths.install_root()
     for rel in ("probe/64/libsysteminfoprobe_gl.so", "probe/64/libsysteminfoprobe_vk.so"):
         path = os.path.join(root, rel)
-        _check(os.path.exists(path), f"probe {rel}", "run ./install.sh to build the probes")
+        if os.path.exists(path):
+            _check(True, f"probe {rel}")
+        else:
+            _info(f"probe {rel} (optional)", "not built; run ./install.sh with gcc/make")
     vk_manifest = os.path.join(root, "probe", "vk64", "system-info.json")
-    _check(os.path.exists(vk_manifest), "Vulkan layer manifest")
+    if os.path.exists(vk_manifest):
+        _check(True, "Vulkan layer manifest")
+    else:
+        _info("Vulkan layer manifest (optional)", "probes not installed")
 
     mangohud = os.path.join(paths.data_home(), "MangoHud")
     if os.path.isdir(mangohud):
@@ -253,37 +264,36 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         _info("lspci (optional)", "GPU names fall back to PCI ids")
 
-    focus_plugin = paths.plugin_dir()
-    global_plugin = paths.plugin_dir(paths.GLOBAL_PLUGIN_ID)
-    _check(os.path.isdir(focus_plugin), f"focus plugin installed at {focus_plugin}")
-    _check(os.path.isdir(global_plugin), f"global plugin installed at {global_plugin}")
-    shell_config = os.path.join(
-        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
-        "omarchy",
-        "shell.json",
-    )
-    try:
-        shell = json.loads(read_text(shell_config, "{}"))
-        layout = (shell.get("bar") or {}).get("layout") or {}
-        on_bar = {
-            entry.get("id")
-            for section in layout.values()
-            if isinstance(section, list)
-            for entry in section
-            if isinstance(entry, dict)
-        }
-        _check(
-            paths.PLUGIN_ID in on_bar,
-            "focus row is on the left bar",
-            "omarchy bar put seedcm.system-info --section left --after omarchy.workspaces",
+    if not shutil.which("omarchy"):
+        _info("Omarchy widgets (optional)", "not installed; daemon + CLI work on any Linux")
+    else:
+        focus_plugin = paths.plugin_dir()
+        global_plugin = paths.plugin_dir(paths.GLOBAL_PLUGIN_ID)
+        if os.path.isdir(focus_plugin) and os.path.isdir(global_plugin):
+            _check(True, "Omarchy widgets installed")
+        else:
+            _info("Omarchy widgets (optional)", "run ./install.sh to install them")
+        shell_config = os.path.join(
+            os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+            "omarchy",
+            "shell.json",
         )
-        _check(
-            paths.GLOBAL_PLUGIN_ID in on_bar,
-            "global row is on the right bar",
-            "omarchy bar put seedcm.system-info-global --section right --index 0",
-        )
-    except ValueError:
-        _info("shell.json is readable")
+        try:
+            shell = json.loads(read_text(shell_config, "{}"))
+            layout = (shell.get("bar") or {}).get("layout") or {}
+            on_bar = {
+                entry.get("id")
+                for section in layout.values()
+                if isinstance(section, list)
+                for entry in section
+                if isinstance(entry, dict)
+            }
+            if paths.PLUGIN_ID in on_bar and paths.GLOBAL_PLUGIN_ID in on_bar:
+                _check(True, "focus/global rows are on the bar")
+            else:
+                _info("bar rows (optional)", "run ./install.sh to place them")
+        except ValueError:
+            _info("shell.json is readable")
 
     shm = paths.shm_dir()
     _check(os.access(shm, os.W_OK), f"shm dir writable ({shm})")
@@ -346,7 +356,7 @@ def cmd_config(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="system-info",
-        description="Focused-window FPS and system metrics for the Omarchy bar",
+        description="Focused-window and system metrics for Linux desktops",
     )
     parser.add_argument("--version", action="version", version=f"system-info {__version__}")
     sub = parser.add_subparsers(dest="command")

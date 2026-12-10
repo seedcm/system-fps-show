@@ -3,6 +3,14 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "python3 is required" >&2
+  exit 1
+fi
+if ! python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'; then
+  echo "Python 3.10 or newer is required (found $(python3 -V 2>&1))" >&2
+  exit 1
+fi
 PREFIX=${PREFIX:-$HOME/.local}
 BIN_DIR="$PREFIX/bin"
 APP_DIR="$PREFIX/lib/system-info"
@@ -25,12 +33,15 @@ for arg in "$@"; do
       cat <<'EOF'
 Usage: ./install.sh [options]
 
-  --no-plugin    install the daemon and probes, not the Omarchy bar widget
+  --no-plugin    install the daemon and CLI only (non-Omarchy)
   --no-bar       install the widget folder but leave the bar layout alone
   --no-service   do not enable or start the systemd user service
   --no-probes    skip building the OpenGL/Vulkan probes
 
 PREFIX=/some/prefix overrides ~/.local.
+
+Probes are skipped automatically when gcc/make are missing or the build fails.
+The systemd user service is skipped when no user systemd session is available.
 EOF
       exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
@@ -55,34 +66,36 @@ say "$BIN_DIR/system-info-launch"
 
 if [ "$WITH_PROBES" = 1 ]; then
   step "Building the frame probes"
-  make -C "$ROOT/probe" clean >/dev/null
-  make -C "$ROOT/probe" all >/dev/null
-  HAVE32=0
-  if make -C "$ROOT/probe" 32 >/dev/null 2>&1; then
-    HAVE32=1
-    say "built 64-bit and 32-bit probes"
+  if ! command -v make >/dev/null 2>&1 || ! command -v cc >/dev/null 2>&1; then
+    say "gcc/cc or make not found; skipping probes (FPS will only come from MangoHud)"
+  elif ! make -C "$ROOT/probe" clean >/dev/null 2>&1 || ! make -C "$ROOT/probe" all >/dev/null 2>&1; then
+    say "probe build failed; skipping probes (install gcc/make and rerun with --no-plugin)"
   else
-    say "built 64-bit probes (no 32-bit toolchain; 32-bit games will not report FPS)"
-  fi
+    HAVE32=0
+    if make -C "$ROOT/probe" 32 >/dev/null 2>&1; then
+      HAVE32=1
+      say "built 64-bit and 32-bit probes"
+    else
+      say "built 64-bit probes (no 32-bit toolchain; 32-bit games will not report FPS)"
+    fi
 
-  INSTALL_PROBE="$APP_DIR/probe"
-  mkdir -p "$INSTALL_PROBE/64" "$INSTALL_PROBE/vk64"
-  install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_gl.so" "$INSTALL_PROBE/64/"
-  install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/64/"
-  install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/vk64/"
-  sed "s|@LIBRARY@|$INSTALL_PROBE/vk64/libsysteminfoprobe_vk.so|" \
-    "$ROOT/probe/vk_layer.json.in" > "$INSTALL_PROBE/vk64/system-info.json"
+    INSTALL_PROBE="$APP_DIR/probe"
+    mkdir -p "$INSTALL_PROBE/64" "$INSTALL_PROBE/vk64"
+    install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_gl.so" "$INSTALL_PROBE/64/"
+    install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/64/"
+    install -m 0644 "$ROOT/probe/build/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/vk64/"
+    sed "s|@LIBRARY@|$INSTALL_PROBE/vk64/libsysteminfoprobe_vk.so|"       "$ROOT/probe/vk_layer.json.in" > "$INSTALL_PROBE/vk64/system-info.json"
 
-  if [ "$HAVE32" = 1 ]; then
-    mkdir -p "$INSTALL_PROBE/32" "$INSTALL_PROBE/vk32"
-    install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_gl.so" "$INSTALL_PROBE/32/"
-    install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/32/"
-    install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/vk32/"
-    sed "s|@LIBRARY@|$INSTALL_PROBE/vk32/libsysteminfoprobe_vk.so|" \
-      "$ROOT/probe/vk_layer.json.in" > "$INSTALL_PROBE/vk32/system-info.json"
+    if [ "$HAVE32" = 1 ]; then
+      mkdir -p "$INSTALL_PROBE/32" "$INSTALL_PROBE/vk32"
+      install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_gl.so" "$INSTALL_PROBE/32/"
+      install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/32/"
+      install -m 0644 "$ROOT/probe/build32/libsysteminfoprobe_vk.so" "$INSTALL_PROBE/vk32/"
+      sed "s|@LIBRARY@|$INSTALL_PROBE/vk32/libsysteminfoprobe_vk.so|"         "$ROOT/probe/vk_layer.json.in" > "$INSTALL_PROBE/vk32/system-info.json"
+    fi
   fi
 else
-  say "skipped probes; FPS will only come from MangoHud logs"
+  say "skipped probes; FPS will only come from MangoHud"
 fi
 
 if [ "$WITH_PLUGIN" = 1 ]; then
@@ -138,15 +151,16 @@ fi
 if [ "$WITH_SERVICE" = 1 ]; then
   step "Installing the systemd user service"
   mkdir -p "$SYSTEMD_DIR"
-  sed "s|@EXECUTABLE@|$BIN_DIR/system-info|" \
-    "$ROOT/systemd/system-info.service" > "$SYSTEMD_DIR/system-info.service"
-  if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user daemon-reload
-    systemctl --user enable system-info.service
-    systemctl --user restart system-info.service
-    say "system-info.service enabled and restarted"
+  sed "s|@EXECUTABLE@|$BIN_DIR/system-info|"     "$ROOT/systemd/system-info.service" > "$SYSTEMD_DIR/system-info.service"
+  if command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1; then
+    if systemctl --user daemon-reload        && systemctl --user enable system-info.service >/dev/null 2>&1        && systemctl --user restart system-info.service; then
+      say "system-info.service enabled and restarted"
+    else
+      say "could not enable the service; run: systemctl --user enable --now system-info.service"
+    fi
   else
-    say "systemctl not found; start $BIN_DIR/system-info daemon yourself"
+    say "systemd user session not available; unit written but not started"
+    say "start manually: $BIN_DIR/system-info daemon &"
   fi
 fi
 

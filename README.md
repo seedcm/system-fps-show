@@ -24,7 +24,7 @@
 
 ## 安装
 
-要求：Omarchy（Hyprland + Omarchy shell）、Python 3.10+、gcc、make、iproute2（焦点信息的逐进程 TCP 统计使用 ss）。全部安装在当前用户目录，不需要 sudo。
+要求：Linux + Python 3.10+。守护进程和 CLI 只需要标准的 /proc、/sys；Omarchy（Hyprland + Omarchy shell）只影响顶栏插件。可选依赖：gcc + make 用于编译 FPS 探针；iproute2 的 ss 用于焦点信息的逐进程 TCP；systemd 用户服务用于登录自启。全部安装在当前用户目录，不需要 sudo。
 
 ```bash
 git clone https://github.com/seedcm/system-info.git
@@ -40,17 +40,25 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 
 安装脚本会：
 
-1. 编译 64 位和 32 位 OpenGL / Vulkan 探针；
+1. 编译 64 位和 32 位 OpenGL / Vulkan 探针（缺少编译器时自动跳过，不阻断安装）；
 2. 把守护进程装到 `~/.local/lib/system-info`；
 3. 安装 `system-info`、`system-info-launch` 命令；
-4. 安装并启动 `system-info.service`（systemd 用户服务，登录自启）；
-5. 安装两个插件：`seedcm.system-info` 放在左下（workspaces 之后），`seedcm.system-info-global` 放在右上（右侧 section 开头）；
-6. 幂等追加 `Super+Alt+…` 快捷键到 `~/.config/hypr/bindings.lua`。
+4. 安装并启动 `system-info.service`（systemd 用户服务，登录自启；非 systemd 环境会跳过）；
+5. 在 Omarchy 上安装两个插件：`seedcm.system-info` 放在左下（workspaces 之后），`seedcm.system-info-global` 放在右上（右侧 section 开头）；
+6. 在 Omarchy 上幂等追加 `Super+Alt+P/C` 快捷键到 `~/.config/hypr/bindings.lua`。
+
+非 Omarchy 发行版只装守护进程和 CLI：
+
+```bash
+./install.sh --no-plugin              # 守护进程 + CLI，可选编译探针
+./install.sh --no-plugin --no-probes  # 不编译探针
+~/.local/bin/system-info daemon &     # 或交给发行版的用户服务管理器
+```
 
 可选参数：
 
 ```bash
-./install.sh --no-plugin     # 只装后台和探针
+./install.sh --no-plugin     # 只装后台和 CLI（非 Omarchy 发行版）
 ./install.sh --no-bar        # 装插件但不改栏布局
 ./install.sh --no-service    # 不启用/启动 systemd 服务
 ./install.sh --no-probes     # 跳过探针编译（FPS 只能来自 MangoHud）
@@ -63,6 +71,15 @@ PREFIX=/opt ./install.sh      # 自定义安装前缀
 system-info doctor
 system-info status
 ```
+
+### 支持的 Linux
+
+- **守护进程 / CLI**：任何现代 Linux 发行版，Python 3.10+，有 `/proc` 和 `/sys`；无第三方 Python 依赖。
+- **已测试**：Arch Linux（Omarchy）、Ubuntu、Fedora（CI 矩阵）。
+- **FPS 探针**：需要 gcc/make；只支持 64 位或额外 32 位工具链时自动降级。
+- **顶栏插件**：仅 Omarchy shell + Hyprland；GNOME、KDE 等桌面只使用 CLI/守护进程。
+- **逐进程 TCP**：需要 iproute2 的 `ss`；缺失时焦点网络显示 `--`，不影响其他指标。
+- **服务**：systemd 用户服务可用时自动安装；其他 init/无 systemd 环境请手动运行 `system-info daemon`。
 
 ## 使用
 
@@ -85,7 +102,7 @@ system-info status
 - **全局信息**：CPU 全局占用 + 封装温度、GPU 全局占用 + 温度、磁盘总读写 + 忙碌率 + 盘温、内存已用/总量、网络、分辨率/刷新率。
 - **焦点信息**：焦点名称、PID、CPU 占用 + CPU 温度、GPU 占用 + GPU 温度、网络、实时 FPS。
 - 焦点信息网络只统计焦点进程树的 TCP socket，不使用整机网络数字。
-- **左键任意一行**：打开右上角的整机概览弹窗。
+- **左键任意一行/指标**：概览跟随鼠标展开；点击指标时同时显示该指标详情。
 - **Super+Alt+P**：打开统一的系统信息面板（设置、概览与详情）。
 - 所有列固定宽度（随字号缩放），数值变化不会左右跳动。
 
@@ -105,7 +122,7 @@ Super+Alt+P 打开系统信息面板：
 
 - 面板分左（焦点信息）、中（全局信息）、右（信息查看）三栏；↑/↓ 选择行，←/→ 切换栏或调整数值，Enter 进入编辑/确认，Esc 取消编辑或关闭。
 - 每一行都显示当前实际状态：开/关、数值、上下顺序或左/右停靠；Enter 后显示“◀ 值 ▶”编辑态，再按 Enter 确认。方向键支持按住重复。
-- 设置项包括整机/焦点信息显示项、合并开关、合并顺序、间距、字号、界面刷新和停靠位置。
+- 设置项包括全局/焦点信息显示项、合并开关、合并顺序、间距、字号、界面刷新和停靠位置。
 - 右栏是系统概览与焦点/全局详情入口；左键点击栏上任意指标时，概览会跟随鼠标在点击处展开并显示该指标详情。
 - 不再有单独的“显示设置”入口或重复项；面板只通过 Super+Alt+P 打开。
 
@@ -120,17 +137,18 @@ Super+Alt+P 打开系统信息面板：
 | `warnCpu` | 90 | global | 整机 CPU% |
 | `warnProcessCpu` | 70 | focus | 焦点进程 CPU 占整机百分比（0–100） |
 
-焦点 CPU 百分比按 `已用核心当量 / 总核数` 计算：例如 `7.1/22 32.3%` 表示使用 7.1 个核心，占 22 核机器的 32.3%。括号里的 `710%` 是核心累计值，仅用于说明；告警阈值 `warnProcessCpu` 使用 0–100 的整机百分比。
 
-焦点 CPU 列显示 `核心当量/总核数 + 进程百分比`，例如 `12/22 1200%` 表示用了 12 个核心、进程累计 1200%；点击 CPU 详情会列出每个核心的整机占用百分比。焦点 GPU 列显示 `焦点窗口 GPU% / 整机 GPU%`。
 
-CPU 温度显示的是 `coretemp` 的 `Package id 0` 封装温度，属于整机设备口径，不是焦点进程温度。即使焦点进程闲置，只要其他进程或后台任务在跑，封装温度仍可能较高；详情会标注温度来源。
 | `warnGpu` | 90 | 两者 | 整机 GPU%，或焦点进程 GPU% |
 | `warnMem` | 90 | global | 整机内存已用% |
 | `warnTemp` | 80 | 两者 | CPU / GPU / 硬盘温度 °C |
 | `warnDisk` | 90 | global | 整机磁盘忙碌 % |
 | `warnNetMBps` | 0 | 两者 | 整机网络 MiB/s；焦点信息用焦点 TCP MiB/s；0 关闭 |
 | `warnFps` | 0 | focus | 焦点 FPS 低于此值；0 关闭 |
+
+焦点 CPU 百分比按 `已用核心当量 / 总核数` 计算：例如 `7.1/22 32.3%` 表示使用 7.1 个核心，占 22 核机器的 32.3%。括号里的 `710%` 是核心累计值，仅用于说明；告警阈值 `warnProcessCpu` 使用 0–100 的整机百分比。
+焦点 CPU 列显示 `核心当量/总核数 + 进程百分比`，例如 `12/22 1200%` 表示用了 12 个核心、进程累计 1200%；点击 CPU 详情会列出每个核心的整机占用百分比。焦点 GPU 列显示 `焦点窗口 GPU% / 整机 GPU%`。
+CPU 温度显示的是 `coretemp` 的 `Package id 0` 封装温度，属于整机设备口径，不是焦点进程温度。即使焦点进程闲置，只要其他进程或后台任务在跑，封装温度仍可能较高；详情会标注温度来源。
 
 ```bash
 # 全局信息

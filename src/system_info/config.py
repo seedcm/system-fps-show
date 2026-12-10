@@ -57,12 +57,4 @@ class Config:
 
 
 def config_template() -> dict[str, Any]:
-    return {
-        "interval_ms": 500,
-        "fps_window_s": 1.0,
-        "fps_history": 60,
-        "disk_paths": ["/"],
-        "enable_mangohud": True,
-        "enable_nvidia": True,
-        "process_subtree": True,
-    }
+    return {item.name: getattr(Config(), item.name) for item in fields(Config)}

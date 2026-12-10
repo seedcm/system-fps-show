@@ -28,6 +28,12 @@ echo "==> Removing files"
 rm -rf "$APP_DIR"
 rm -f "$BIN_DIR/system-info" "$BIN_DIR/system-info-launch"
 
+if [ -f "$CONFIG_HOME/hypr/bindings.lua" ]; then
+  sed -i '/^-- system-info shortcuts$/,$d' "$CONFIG_HOME/hypr/bindings.lua"
+  sed -i '/^-- system-fps-show shortcuts$/,$d' "$CONFIG_HOME/hypr/bindings.lua"
+  command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+fi
+
 echo "==> Removing the bar widget"
 rm -rf "$PLUGIN_DEST" "$GLOBAL_PLUGIN_DEST"
 python3 - "$CONFIG_HOME/omarchy/shell.json" <<'PY'

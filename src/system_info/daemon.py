@@ -11,7 +11,7 @@ import time
 import traceback
 from typing import Any
 
-from . import __version__, paths
+from . import paths
 from .collector import Collector
 from .config import Config
 from .mock import build_mock_state

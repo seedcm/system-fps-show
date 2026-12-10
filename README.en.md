@@ -25,7 +25,7 @@ Two independent widgets for the Omarchy bar: **a global info in the top-right, a
 
 ## Requirements
 
-Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc, make and iproute2 (ss is used for per-process TCP in the focus info). Everything installs under the current user; no sudo.
+Linux + Python 3.10+. The daemon and CLI only need standard /proc and /sys; Omarchy (Hyprland + Omarchy shell) only affects the bar widgets. Optional: gcc + make for the FPS probes; iproute2 ss for per-process focus TCP; systemd user service for login autostart. Everything installs under the current user; no sudo.
 
 ```bash
 git clone https://github.com/seedcm/system-info.git
@@ -41,17 +41,25 @@ git clone https://gitee.com/seedcm/system-fps-show.git
 
 The installer:
 
-1. builds 64-bit and 32-bit OpenGL / Vulkan probes;
+1. builds 64-bit and 32-bit OpenGL / Vulkan probes (skips gracefully when no compiler is available);
 2. installs the daemon into `~/.local/lib/system-info`;
 3. installs `system-info` and `system-info-launch`;
-4. installs and starts `system-info.service` (systemd user service);
-5. installs two plugins: `seedcm.system-info` after the workspaces on the left, and `seedcm.system-info-global` at the start of the right section;
-6. idempotently appends the `Super+Alt+…` shortcuts to `~/.config/hypr/bindings.lua`.
+4. installs and starts `system-info.service` (systemd user service; skipped on non-systemd systems);
+5. on Omarchy, installs two plugins: `seedcm.system-info` after the workspaces on the left, and `seedcm.system-info-global` at the start of the right section;
+6. on Omarchy, idempotently appends the `Super+Alt+P/C` shortcuts to `~/.config/hypr/bindings.lua`.
+
+Non-Omarchy distributions only need the daemon and CLI:
+
+```bash
+./install.sh --no-plugin              # daemon + CLI, probes optional
+./install.sh --no-plugin --no-probes  # skip probe builds
+~/.local/bin/system-info daemon &     # or use your init/service manager
+```
 
 Options:
 
 ```bash
-./install.sh --no-plugin     # daemon and probes only
+./install.sh --no-plugin     # daemon and CLI only (non-Omarchy)
 ./install.sh --no-bar        # install the plugin, leave the bar layout alone
 ./install.sh --no-service    # do not enable/start the user service
 ./install.sh --no-probes     # skip probe builds (FPS only from MangoHud)
@@ -64,6 +72,15 @@ Then check the installation:
 system-info doctor
 system-info status
 ```
+
+### Supported Linux
+
+- **Daemon / CLI**: any modern Linux with Python 3.10+ and /proc + /sys; no third-party Python dependencies.
+- **Tested**: Arch Linux (Omarchy), Ubuntu and Fedora (CI matrix).
+- **FPS probes**: need gcc/make; 64-bit only, or 32-bit when the toolchain exists.
+- **Bar widgets**: Omarchy shell + Hyprland only; GNOME/KDE users can still use the CLI and daemon.
+- **Per-process TCP**: needs iproute2 ss; without it focus network shows -- and other metrics keep working.
+- **Service**: a systemd user service is installed when available; otherwise run `system-info daemon` under your init/service manager.
 
 ## Usage
 
@@ -121,17 +138,18 @@ Each plugin reads thresholds from its own shell.json entry: `seedcm.system-info-
 | `warnCpu` | 90 | global | system CPU % |
 | `warnProcessCpu` | 70 | focus | focused process CPU as a percentage of the whole machine (0–100) |
 
-Focus CPU percent is `used core equivalents / total cores`: `7.1/22 32.3%` means 7.1 cores, 32.3% of a 22-core machine. The `710%` core-sum figure is shown only for context; `warnProcessCpu` uses the 0–100 normalized percentage.
 
-The focus CPU block shows `core equivalent / total cores + process percent`, for example `12/22 1200%` means 12 cores used and 1200% process CPU. Clicking CPU detail lists each core's system utilization. The focus GPU block shows `focus GPU% / global GPU%`.
 
-CPU temperature is the `coretemp` `Package id 0` package sensor and is device-wide, not a per-process temperature. A focused process can be idle while background work keeps the package hot; the detail view labels the sensor.
 | `warnGpu` | 90 | both | system GPU % or focused process GPU % |
 | `warnMem` | 90 | global | system memory used % |
 | `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |
 | `warnDisk` | 90 | global | system disk busy % |
 | `warnNetMBps` | 0 | both | system network MiB/s; focus info uses focus TCP MiB/s; 0 = off |
 | `warnFps` | 0 | focus | focused FPS below this value; 0 = off |
+
+Focus CPU percent is `used core equivalents / total cores`: `7.1/22 32.3%` means 7.1 cores, 32.3% of a 22-core machine. The `710%` core-sum figure is shown only for context; `warnProcessCpu` uses the 0–100 normalized percentage.
+The focus CPU block shows `core equivalent / total cores + process percent`, for example `12/22 1200%` means 12 cores used and 1200% process CPU. Clicking CPU detail lists each core's system utilization. The focus GPU block shows `focus GPU% / global GPU%`.
+CPU temperature is the `coretemp` `Package id 0` package sensor and is device-wide, not a per-process temperature. A focused process can be idle while background work keeps the package hot; the detail view labels the sensor.
 
 ```bash
 # global info

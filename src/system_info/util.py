@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import tempfile
 import time
@@ -18,22 +17,6 @@ def read_text(path: str, default: str = "") -> str:
         return default
 
 
-def read_int(path: str, default: int | None = None) -> int | None:
-    try:
-        return int(read_text(path).strip())
-    except (TypeError, ValueError):
-        return default
-
-
-def parse_key_values(path: str, separator: str = ":") -> dict[str, str]:
-    values: dict[str, str] = {}
-    for line in read_text(path).splitlines():
-        key, sep, value = line.partition(separator)
-        if sep:
-            values[key.strip()] = value.strip()
-    return values
-
-
 def clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
@@ -46,10 +29,6 @@ def safe_div(numerator: float, denominator: float, default: float = 0.0) -> floa
 
 def percent(part: float, whole: float) -> float:
     return clamp(safe_div(part, whole) * 100.0, 0.0, 100.0)
-
-
-def mean(values: list[float]) -> float:
-    return sum(values) / len(values) if values else 0.0
 
 
 def median(values: list[float]) -> float:
@@ -87,21 +66,3 @@ def atomic_write_json(path: str, payload: Any, mode: int = 0o600) -> None:
         except OSError:
             pass
         raise
-
-
-def finite(value: float | None) -> float | None:
-    if value is None:
-        return None
-    if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
-        return None
-    return value
-
-
-def round_or_none(value: float | None, digits: int = 1) -> float | None:
-    if value is None:
-        return None
-    return round(value, digits)
-
-
-def int_or_none(value: int | None) -> int | None:
-    return int(value) if value is not None else None

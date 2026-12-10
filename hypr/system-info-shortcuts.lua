@@ -7,7 +7,7 @@ local si = "omarchy-shell seedcm.system-info-global "
 o.bind("SUPER + ALT + P", "系统信息面板", si .. "openShortcutHelp")
 o.bind("SUPER + ALT + C", "强制关闭系统信息界面", si .. "closeAll")
 
-hl.define_submap("fps-panel", function()
+hl.define_submap("system-info-panel", function()
   o.bind("UP", "面板向上", si .. "shortcutUp", { repeating = true })
   o.bind("DOWN", "面板向下", si .. "shortcutDown", { repeating = true })
   o.bind("LEFT", "选择左栏/减小", si .. "shortcutLeft", { repeating = true })
