@@ -605,14 +605,11 @@ BarWidget {
     anchors.fill: parent
     enabled: root.barShown
     hoverEnabled: true
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    acceptedButtons: Qt.LeftButton
     cursorShape: Qt.PointingHandCursor
     onClicked: function(mouse) {
       if (!root.bar) return
-      if (mouse.button === Qt.LeftButton)
-        root.bar.run("omarchy-shell seedcm.system-info-global openInfo")
-      else if (mouse.button === Qt.RightButton)
-        root.bar.run("omarchy-shell seedcm.system-info-global openShortcutHelp")
+      root.bar.run("omarchy-shell seedcm.system-info-global openInfo")
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
@@ -1029,15 +1026,10 @@ BarWidget {
 
     MouseArea {
       anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      acceptedButtons: Qt.LeftButton
       cursorShape: Qt.PointingHandCursor
       onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) {
-          if (root.bar)
-            root.bar.run("omarchy-shell seedcm.system-info-global openShortcutHelp")
-        } else {
-          root.openFocusDetail(metric.metricKey)
-        }
+        root.openFocusDetail(metric.metricKey)
       }
     }
   }

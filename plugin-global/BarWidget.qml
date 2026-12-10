@@ -1175,11 +1175,10 @@ BarWidget {
   MouseArea {
     anchors.fill: parent
     hoverEnabled: true
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    acceptedButtons: Qt.LeftButton
     cursorShape: Qt.PointingHandCursor
     onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) root.openShortcutHelp()
-      else root.openInfo("")
+      root.openInfo("")
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.tooltipText())
     onExited: if (root.bar) root.bar.hideTooltip(root)
@@ -1932,11 +1931,10 @@ BarWidget {
 
     MouseArea {
       anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      acceptedButtons: Qt.LeftButton
       cursorShape: Qt.PointingHandCursor
       onClicked: function(mouse) {
-        if (mouse.button === Qt.RightButton) root.openShortcutHelp()
-        else root.openInfo(metric.metricKey || "")
+        root.openInfo(metric.metricKey || "")
       }
     }
   }

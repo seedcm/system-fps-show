@@ -16,7 +16,7 @@ Two independent widgets for the Omarchy bar: **a global info in the top-right, a
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
 - **Global row**: CPU, package temperature, GPU, VRAM, temperature, clocks, power, disk throughput/busy/disk temperatures, memory, network and resolution.
 - **System overview popup**: left-click either row to open the system overview in the top-right (CPU / GPU / disk / memory / network / resolution).
-- **Configurable display**: right-click either row to choose which items each row shows, plus gap, font size, UI refresh interval and left/right dock.
+- **Configurable display**: Super+Alt+P opens a unified panel for row items, gap, font size, UI refresh interval and dock position.
 - **Network**: system-wide rate in the global info; the focus info sums TCP socket counters from `ss -tinp` for the focused process tree and never falls back to system-wide numbers.
 - **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
 - **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus info is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input, and it always keeps FPS even if FPS is hidden in the bar settings.
@@ -87,7 +87,7 @@ Two independent widgets:
 - **Focus row**: focused-process name, PID, CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
 - The focus info's network is per-process TCP only (see “Network scope”).
 - **Left-click either row**: open the system overview under the top-right row.
-- **Right-click either row / Super+Alt+P**: open the unified System Info panel (settings, overview and details).
+- **Super+Alt+P**: open the unified System Info panel (settings, overview and details).
 - All columns have fixed widths (scaled with font size), so values never shift or overflow.
 
 Open the overview from the CLI:
@@ -100,7 +100,7 @@ omarchy-shell seedcm.system-info close
 
 ### Unified panel and settings
 
-Super+Alt+P opens the same System Info panel; right-clicking either row opens it too:
+Super+Alt+P opens the System Info panel:
 
 ![Unified panel](docs/shortcuts.png)
 
@@ -108,7 +108,7 @@ Super+Alt+P opens the same System Info panel; right-clicking either row opens it
 - Every row shows its current state (on/off, value, order, dock); Enter shows a “◀ value ▶” edit state and a second Enter confirms. Arrow keys repeat while held.
 - Settings cover both rows' items, merge mode/order, gap, font size, UI refresh and dock position.
 - The right column holds the overview and global/focus detail entries; clicking a bar metric opens the overview at the pointer and shows that metric.
-- No separate display-settings entry or duplicated rows: right-click and Super+Alt+P open the same panel.
+- No separate display-settings entry or duplicated rows: the panel opens only with Super+Alt+P.
 
 ### Warning thresholds
 
