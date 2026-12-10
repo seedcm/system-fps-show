@@ -44,6 +44,7 @@ BarWidget {
 
   readonly property bool hasFps: fresh && fps.available === true && isNum(fps.value)
   readonly property real fpsValue: hasFps ? Number(fps.value) : 0
+  readonly property real focusCpuPercent: (focusCpuValue >= 0 && Number(cpu.cores) > 0) ? Number(focusCpuValue) / Number(cpu.cores) : -1
   readonly property real focusCpuValue: fresh && isNum(cpu.process_percent) ? Number(cpu.process_percent) : -1
   readonly property real focusGpuValue: fresh && isNum(gpu.process_percent) ? Number(gpu.process_percent) : -1
 
@@ -76,13 +77,13 @@ BarWidget {
   readonly property bool showFocusNet: showFlag(focusEntry, "showNet")
   readonly property bool showFocusFps: showFlag(focusEntry, "showFps")
 
-  readonly property real focusWarnProcessCpu: entryNumber(focusEntry, "warnProcessCpu", 300)
+  readonly property real focusWarnProcessCpu: entryNumber(focusEntry, "warnProcessCpu", 70)
   readonly property real focusWarnGpu: entryNumber(focusEntry, "warnGpu", 90)
   readonly property real focusWarnTemp: entryNumber(focusEntry, "warnTemp", 80)
   readonly property real focusWarnNetMBps: entryNumber(focusEntry, "warnNetMBps", 0)
   readonly property real focusNetMBps: (Number(netProcess.rx_bps || 0) + Number(netProcess.tx_bps || 0)) / 1048576
   readonly property real focusWarnFps: entryNumber(focusEntry, "warnFps", 0)
-  readonly property bool warnFocusCpu: (focusWarnProcessCpu > 0 && focusCpuValue >= 0 && focusCpuValue >= focusWarnProcessCpu)
+  readonly property bool warnFocusCpu: (focusWarnProcessCpu > 0 && focusCpuPercent >= 0 && focusCpuPercent >= focusWarnProcessCpu)
     || (focusWarnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= focusWarnTemp)
   readonly property bool warnFocusGpu: (focusWarnGpu > 0 && focusGpuValue >= 0 && focusGpuValue >= focusWarnGpu)
     || (focusWarnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= focusWarnTemp)
@@ -222,7 +223,7 @@ BarWidget {
   function focusCpuText() {
     if (!(focusCpuValue >= 0)) return "󰘚 --"
     return "󰘚 " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
-      + " " + fmt(focusCpuValue, 0) + "%" + tempSuffix(cpu.temperature_c)
+      + " " + fmt(focusCpuPercent, 1) + "%" + tempSuffix(cpu.temperature_c)
   }
 
   function focusGpuText() {
@@ -491,7 +492,8 @@ BarWidget {
         + fmt(cpu.frequency_mhz, 0) + " MHz  " + fmt(cpu.cores, 0) + " cores")
       if (cpu.load) lines.push("load " + cpu.load.join(" / "))
       lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
-        + " cores  " + fmt(focusCpuValue, 1) + "%  RSS " + bytesShort(proc.rss_bytes)
+        + " cores  " + fmt(focusCpuPercent, 1) + "%  ("
+        + fmt(focusCpuValue, 1) + "% core sum)  RSS " + bytesShort(proc.rss_bytes)
         + "  threads " + fmt(proc.threads, 0))
       if (root.corePercentText()) {
         lines.push("system cores:")
@@ -540,7 +542,8 @@ BarWidget {
       lines.push("tree " + fmt(proc.pids_total, 0) + " pids  " + (proc.pids ? proc.pids.join(", ") : "—"))
     } else if (infoKey === "focusCpu") {
       lines.push("focus " + coreCountText(focusCpuValue) + "/" + fmt(cpu.cores, 0)
-        + " cores  " + fmt(focusCpuValue, 1) + "%  " + fmt(cpu.temperature_c, 0) + "°C"
+        + " cores  " + fmt(focusCpuPercent, 1) + "%  ("
+        + fmt(focusCpuValue, 1) + "% core sum)  " + fmt(cpu.temperature_c, 0) + "°C"
         + "  RSS " + bytesShort(proc.rss_bytes) + "  threads " + fmt(proc.threads, 0))
       if (root.corePercentText()) {
         lines.push("system cores:")

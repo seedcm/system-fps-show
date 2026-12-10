@@ -42,5 +42,6 @@
   "vram": "VRAM",
   "network": "Network",
   "fpsLaunchHint": "FPS requires fps-launch; set Steam launch options to fps-launch %command%",
-  "cores": "cores"
+  "cores": "cores",
+  "coreSum": "core sum"
 }

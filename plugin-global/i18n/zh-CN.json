@@ -44,5 +44,6 @@
   "order": "顺序",
   "items": "显示项",
   "fpsLaunchHint": "FPS 需要以 fps-launch 启动；Steam 启动选项填 fps-launch %command%",
-  "cores": "核"
+  "cores": "核",
+  "coreSum": "核累计"
 }

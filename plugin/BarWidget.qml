@@ -42,6 +42,7 @@ BarWidget {
     && isNum(fps.value)
 
   readonly property real fpsValue: hasFps ? Number(fps.value) : 0
+  readonly property real cpuPercentNormalized: (cpuValue >= 0 && Number(cpu.cores) > 0) ? Number(cpuValue) / Number(cpu.cores) : -1
   readonly property real cpuValue: fresh && isNum(cpu.process_percent) ? Number(cpu.process_percent) : -1
   readonly property real gpuValue: {
     if (!fresh) return -1
@@ -61,7 +62,7 @@ BarWidget {
   // Warning thresholds. Every value is user-tunable through shell.json
   // (omarchy bar set ... key value). 0 disables a threshold.
   readonly property real warnCpu: Number(root.setting("warnCpu", 90))
-  readonly property real warnProcessCpu: Number(root.setting("warnProcessCpu", 300))
+  readonly property real warnProcessCpu: Number(root.setting("warnProcessCpu", 70))
   readonly property real warnGpu: Number(root.setting("warnGpu", 90))
   readonly property real warnMem: Number(root.setting("warnMem", 90))
   readonly property real warnTemp: Number(root.setting("warnTemp", 80))
@@ -91,7 +92,7 @@ BarWidget {
   readonly property bool warnGlobalDisk: (warnDisk > 0 && isNum(disk.busy_percent) && Number(disk.busy_percent) >= warnDisk)
     || (warnTemp > 0 && isNum(disk.temperature_c) && Number(disk.temperature_c) >= warnTemp)
   readonly property bool warnGlobalNet: warnNetMBps > 0 && globalNetMBps >= warnNetMBps
-  readonly property bool warnFocusCpu: (warnProcessCpu > 0 && cpuValue >= 0 && cpuValue >= warnProcessCpu)
+  readonly property bool warnFocusCpu: (warnProcessCpu > 0 && cpuPercentNormalized >= 0 && cpuPercentNormalized >= warnProcessCpu)
     || (warnTemp > 0 && isNum(cpu.temperature_c) && Number(cpu.temperature_c) >= warnTemp)
   readonly property bool warnFocusGpu: (warnGpu > 0 && isNum(gpu.process_percent) && Number(gpu.process_percent) >= warnGpu)
     || (warnTemp > 0 && globalGpuTemp >= 0 && globalGpuTemp >= warnTemp)
@@ -267,7 +268,7 @@ BarWidget {
   function focusCpuText() {
     if (!(cpuValue >= 0)) return "󰘚 --"
     return "󰘚 " + coreCountText(cpuValue) + "/" + fmt(cpu.cores, 0)
-      + " " + fmt(cpuValue, 0) + "%" + tempSuffix(cpu.temperature_c)
+      + " " + fmt(cpuPercentNormalized, 1) + "%" + tempSuffix(cpu.temperature_c)
   }
 
   function focusGpuText() {
@@ -306,8 +307,9 @@ BarWidget {
     if (hasFps) parts.push(strings.t("fps") + " " + fmt(fpsValue, 0))
     if (isNum(cpu.system_percent)) parts.push("CPU " + fmt(cpu.system_percent, 0) + "%")
     if (isNum(cpu.process_percent) && proc && proc.pid)
-      parts.push("focus CPU " + fmt(cpu.process_percent, 0) + "% ("
-        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores") + ")")
+      parts.push("focus CPU " + fmt(cpuPercentNormalized, 1) + "% ("
+        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores")
+        + ", " + fmt(cpu.process_percent, 0) + "% " + strings.t("coreSum") + ")")
     if (!hasFps && fps.hint === "launch_probe") parts.push(strings.t("fpsLaunchHint"))
     if (isNum(cpu.temperature_c)) parts.push("CPU " + fmt(cpu.temperature_c, 0) + "°C")
     if (isNum(gpu.process_percent))
@@ -365,8 +367,9 @@ BarWidget {
     var parts = []
     if (isNum(cpu.system_percent)) parts.push(strings.t("system") + " " + fmt(cpu.system_percent, 1) + "%")
     if (isNum(cpu.process_percent) && proc && proc.pid)
-      parts.push("focus " + fmt(cpu.process_percent, 1) + "% ("
-        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores") + ")")
+      parts.push("focus " + fmt(cpuPercentNormalized, 1) + "% ("
+        + fmt(Number(cpu.process_percent) / 100, 1) + " / " + fmt(cpu.cores, 0) + " " + strings.t("cores")
+        + ", " + fmt(cpu.process_percent, 0) + "% " + strings.t("coreSum") + ")")
     if (isNum(cpu.temperature_c)) parts.push(fmt(cpu.temperature_c, 0) + "°C")
     if (isNum(cpu.frequency_max_mhz)) parts.push(mhzText(cpu.frequency_max_mhz))
     if (isNum(cpu.frequency_cap_mhz)) parts.push("max " + mhzText(cpu.frequency_cap_mhz))

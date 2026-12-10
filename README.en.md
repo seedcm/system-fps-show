@@ -171,9 +171,9 @@ Each plugin reads thresholds from its own shell.json entry: `seedcm.system-fps-s
 | Setting | Default | Plugin | Condition |
 | --- | ---: | --- | --- |
 | `warnCpu` | 90 | global | system CPU % |
-| `warnProcessCpu` | 300 | focus | focused process CPU % (multi-core sum, can exceed 100) |
+| `warnProcessCpu` | 70 | focus | focused process CPU as a percentage of the whole machine (0–100) |
 
-Focus CPU is summed per core: `856%` means 8.56 cores, about 39% of a 22-core machine. It is not the system-wide percentage shown on the right.
+Focus CPU percent is `used core equivalents / total cores`: `7.1/22 32.3%` means 7.1 cores, 32.3% of a 22-core machine. The `710%` core-sum figure is shown only for context; `warnProcessCpu` uses the 0–100 normalized percentage.
 
 The focus CPU block shows `core equivalent / total cores + process percent`, for example `12/22 1200%` means 12 cores used and 1200% process CPU. Clicking CPU detail lists each core's system utilization. The focus GPU block shows `focus GPU% / global GPU%`.
 | `warnGpu` | 90 | both | system GPU % or focused process GPU % |
