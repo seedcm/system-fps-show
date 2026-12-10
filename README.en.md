@@ -87,7 +87,7 @@ Two independent widgets:
 - **Focus row**: focused-process name, PID, CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
 - The focus row's network is per-process TCP only (see “Network scope”).
 - **Left-click either row**: open the system overview under the top-right row.
-- **Right-click either row**: open the display settings.
+- **Right-click either row / Super+Alt+P**: open the unified System Info panel (settings, overview and details).
 - All columns have fixed widths (scaled with font size), so values never shift or overflow.
 
 Open the overview from the CLI:
@@ -98,69 +98,35 @@ omarchy-shell seedcm.system-info open
 omarchy-shell seedcm.system-info close
 ```
 
-### Display settings
+### Unified panel and settings
 
-Right-click the global or focus row to open the shared settings menu:
+Super+Alt+P opens the same System Info panel; right-clicking either row opens it too:
 
-![Display settings](docs/settings.png)
+![Unified panel](docs/shortcuts.png)
+
+- Use ↑/↓ to select, ←/→ to toggle/adjust, Enter to run and Esc to close.
+- Every row shows its current state: on/off, numeric value, row order, or left/right dock.
+- Settings cover both rows' items, merge mode/order, gap, font size, UI refresh and dock position.
+- Detail entries cover the overview plus global/focus CPU, GPU, disk, memory, network, resolution, name, PID and FPS.
+- The separate “display settings” entry and duplicated settings rows are gone.
 
 Merged two-line mode (focus on top shown):
 
 ![Merged rows](docs/merged.png)
 
-- **Global row items**: CPU, GPU, disk, memory, network and resolution, each toggleable.
-- **Focus row items**: name, PID, CPU, GPU, network and FPS, each toggleable; the fullscreen HUD always keeps FPS.
-- **Merge toggle**: merge both rows into one stacked widget, hide the focus bar, and choose global-on-top or focus-on-top. Merged mode immediately switches the menu to shared appearance (one gap/font/refresh for both rows) and compresses line height to fit the bar.
-- **Row switches**: the focus row and global row can be independently turned off; in merged mode only that row disappears and the other remains.
-- **Split mode**: left and right rows each have their own item visibility, gap, font size and UI refresh. Merged mode uses one shared appearance so both rows stay consistent.
-- **Row switches**: each row has its own “Show focus row / Show global row” switch.
-- **Gap / font / UI refresh**: stored per row; when font size is unset it follows the bar font (`Style.font.body`, currently 14 px); UI refresh only controls how often the plugin reads `state.json`, while the daemon still samples at 500 ms.
-- **Dock**: each row can independently dock after the workspaces on the left or at the start of the right section.
+- **Merge toggle**: stack both rows, hide the focus bar, choose global-on-top/focus-on-top, and share appearance settings.
+- **Row switches**: independently hide either row; in merged mode only that row disappears.
+- **Gap / font / UI refresh**: per-row in split mode, shared in merged mode; font 0 follows the bar font.
+- **Dock**: each row can dock after the workspaces or at the start of the right section.
 
-Each row stores its settings in its own plugin entry in `~/.config/omarchy/shell.json` and hot-reloads. They can be set independently from the CLI:
+Settings still live in the plugin entries in ~/.config/omarchy/shell.json and hot-reload; they can also be set from the CLI:
 
-```bash
+~~~bash
 omarchy bar set seedcm.system-info fontSize 14 --json
-omarchy bar set seedcm.system-info gap 6 --json
+omarchy bar set seedcm.system-info gap 4 --json
 omarchy bar set seedcm.system-info-global fontSize 12 --json
 omarchy bar set seedcm.system-info-global showMem false --json
-```
-
-Restore the placement if it was moved:
-
-```bash
-omarchy bar move seedcm.system-info --section left --after omarchy.workspaces
-omarchy bar move seedcm.system-info-global --section right --index 0
-```
-
-### Click for details
-
-Left-click a specific metric in either row (CPU, GPU, disk, memory, network, resolution, name, PID or FPS) to open the overview with a highlighted detail card underneath; clicking the row background opens the overview only.
-
-![Metric detail](docs/detail.png)
-
-### Keyboard shortcuts
-
-There is one entry key that opens a full-screen System Info panel, then a second-level key map. The installer writes it idempotently to `~/.config/hypr/bindings.lua`:
-
-| Key | Action |
-| --- | --- |
-| `Super+Alt+P` | Open the System Info panel |
-| `S` | Open display settings |
-| `O` | Open system overview |
-| `M / T` | Toggle merged rows / swap order |
-| `J / K` | Toggle focus row / global row |
-| `1…6` | Global CPU/GPU/disk/memory/network/resolution detail |
-| `Shift+1…6` | Focus name/PID/CPU/GPU/network/FPS detail |
-| `Ctrl+1…6` | Toggle focus row items |
-| `Ctrl+Shift+1…6` | Toggle global row items |
-| `Super+Alt+C` | Close any open FPS info view |
-
-After the entry key, the whole screen is dimmed with an accent highlight and a shortcut card. Each command runs once and closes the panel. Press `Super+Alt+C`, or click the background/the close button to close it.
-
-![Shortcut overlay](docs/shortcuts.png)
-
-The entry is `Super+Alt+P`, so it does not collide with the system `Super+Alt+F` (full width). Shortcut keys only exist while the panel is open. The same hint appears at the bottom of the overview and settings popups; `Super+Alt+C` is a system-wide close key that does not need window focus.
+~~~
 
 ### Warning thresholds
 

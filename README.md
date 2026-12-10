@@ -86,7 +86,7 @@ system-info status
 - **焦点行**：焦点名称、PID、CPU 占用 + CPU 温度、GPU 占用 + GPU 温度、网络、实时 FPS。
 - 焦点行网络只统计焦点进程树的 TCP socket，不使用整机网络数字。
 - **左键任意一行**：打开右上角的整机概览弹窗。
-- **右键任意一行**：打开显示设置菜单。
+- **右键任意一行 / Super+Alt+P**：打开统一的系统信息面板（设置、概览与详情）。
 - 所有列固定宽度（随字号缩放），数值变化不会左右跳动。
 
 命令行打开整机概览：
@@ -97,69 +97,35 @@ omarchy-shell seedcm.system-info open
 omarchy-shell seedcm.system-info close
 ```
 
-### 显示设置
+### 统一面板与设置
 
-右键整机行或焦点行，打开同一个设置菜单：
+Super+Alt+P 打开同一个系统信息面板，右键任意一行也打开它：
 
-![显示设置](docs/settings.png)
+![统一面板](docs/shortcuts.png)
+
+- 面板内用 ↑/↓ 选择，←/→ 调整开关或数值，Enter 执行，Esc 关闭。
+- 每一行都显示当前实际状态：开/关、数值、上下顺序或左/右停靠。
+- 设置项包括整机/焦点行显示项、合并开关、合并顺序、间距、字号、界面刷新和停靠位置。
+- 详情入口包括系统概览，以及整机与焦点的 CPU/GPU/磁盘/内存/网络/分辨率/名称/PID/FPS 详情。
+- 不再有单独的“显示设置”入口，也不再重复列出相同的设置项。
 
 合并后的双行形态（焦点在上示例）：
 
 ![合并双行](docs/merged.png)
 
-- **整机行显示项**：CPU、GPU、硬盘、内存、网络、分辨率，可逐项勾选。
-- **焦点行显示项**：名称、PID、CPU、GPU、网络、FPS，可逐项勾选；全屏 HUD 的 FPS 始终保留。
-- **合并开关**：打开后两行合成一个上下双行组件，焦点栏隐藏；可选择整机行在上或焦点行在上。合并模式会立即把设置菜单切换为统一外观（两行共用间距/字号/刷新），并压缩行距以适配栏高。
-- **整行开关**：焦点行和整机行可以分别关闭；合并模式下只隐藏对应那一行，另一行仍保留。
-- **分开模式**：左右两行分别设置显示项、间距、字号和界面刷新；合并模式则用一组共享外观设置，避免两行字号不一致。
-- **整行开关**：每行有独立的“显示焦点行 / 显示整机行”开关。
-- **间距 / 字号 / 界面刷新**：每行独立保存；字号不设置时跟随栏字体（当前 `Style.font.body`，14 px）；界面刷新只控制插件读取 `state.json` 的频率，守护进程仍 500 ms 采样。
-- **停靠**：整机行和焦点行可以分别停靠到左侧 workspaces 之后或右侧 section 开头。
+- **合并开关**：两行合并为上下双行，焦点栏隐藏；可选整机在上或焦点在上，并共享外观设置。
+- **整行开关**：焦点行和整机行可分别关闭；合并模式下只隐藏对应一行。
+- **间距 / 字号 / 界面刷新**：分开模式每行独立保存；合并模式使用一组共享值。字号为 0 时跟随栏字体。
+- **停靠**：两行可分别停靠到左侧 workspaces 之后或右侧 section 开头。
 
-每行设置写入 `~/.config/omarchy/shell.json` 中各自的插件条目并热加载；也可以命令行分别设置，例如：
+设置仍写入 ~/.config/omarchy/shell.json 的插件条目并热加载，也可以命令行独立设置：
 
-```bash
+~~~bash
 omarchy bar set seedcm.system-info fontSize 14 --json
-omarchy bar set seedcm.system-info gap 6 --json
+omarchy bar set seedcm.system-info gap 4 --json
 omarchy bar set seedcm.system-info-global fontSize 12 --json
 omarchy bar set seedcm.system-info-global showMem false --json
-```
-
-固定位置（如果被移动过）：
-
-```bash
-omarchy bar move seedcm.system-info --section left --after omarchy.workspaces
-omarchy bar move seedcm.system-info-global --section right --index 0
-```
-
-### 点击查看详情
-
-左键点击焦点行或整机行里的某一个具体指标（CPU、GPU、硬盘、内存、网络、分辨率、名称、PID、FPS），除了打开系统概览，还会在概览下方用高亮卡片显示该指标的详细内容；点击行内空白仍只打开概览。
-
-![指标详情](docs/detail.png)
-
-### 键盘快捷键
-
-只保留一个入口键，打开全屏系统信息面板后再按第二级命令。安装脚本会幂等写入 `~/.config/hypr/bindings.lua`：
-
-| 按键 | 功能 |
-| --- | --- |
-| `Super+Alt+P` | 打开系统信息面板 |
-| `S` | 打开显示设置 |
-| `O` | 打开系统概览 |
-| `M / T` | 开关合并双行 / 切换上下顺序 |
-| `J / K` | 开关焦点行 / 整机行 |
-| `1…6` | 整机 CPU/GPU/硬盘/内存/网络/分辨率详情 |
-| `Shift+1…6` | 焦点 名称/PID/CPU/GPU/网络/FPS 详情 |
-| `Ctrl+1…6` | 开关焦点行各显示项 |
-| `Ctrl+Shift+1…6` | 开关整机行各显示项 |
-| `Super+Alt+C` | 关闭任意已打开的 FPS 信息界面 |
-
-按下入口后，整个屏幕会显示半透明高亮背景和快捷键卡片；每个命令执行一次后自动关闭。按 `Super+Alt+C`，或点击背景/关闭按钮也会关闭。
-
-![快捷键提示](docs/shortcuts.png)
-
-入口为 `Super+Alt+P`，不会占用系统已有的 `Super+Alt+F`（全宽）；面板打开时按键只在面板内生效。概览和设置弹窗底部也会显示这组提示；`Super+Alt+C` 是系统级关闭键，不依赖窗口焦点。
+~~~
 
 ### 告警阈值
 
