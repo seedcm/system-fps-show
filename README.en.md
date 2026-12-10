@@ -2,30 +2,30 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-Two independent widgets for the Omarchy bar: **a global row in the top-right, a focused-window row in the bottom-left**. The global row covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus row can show the focused process name, PID, CPU/temperature, GPU/temperature, network and live FPS, with independent name and PID toggles. Fullscreen mode shows only the focus row, overlaid in the top-right.
+Two independent widgets for the Omarchy bar: **a global info in the top-right, a focused-window row in the bottom-left**. The global info covers CPU, GPU, memory, disk, network, temperatures and resolution; the focus info can show the focused process name, PID, CPU/temperature, GPU/temperature, network and live FPS, with independent name and PID toggles. Fullscreen mode shows only the focus info, overlaid in the top-right.
 
 ![Bar and system overview](docs/screenshot.png)
 
 ## Features
 
-- **Split placement**: a global row in the top-right, a focus row in the bottom-left; two separate plugins that never squeeze each other.
-- **Optional merged stacks**: merge both rows into one two-line widget and choose whether the global or focus row is on top; the focus bar hides and the font is compressed to fit the bar height.
+- **Split placement**: a global info in the top-right, a focus info in the bottom-left; two separate plugins that never squeeze each other.
+- **Optional merged stacks**: merge both rows into one two-line widget and choose whether the global or focus info is on top; the focus bar hides and the font is compressed to fit the bar height.
 - **Focus row**: optional focused-process name and PID, plus CPU usage + temperature, GPU usage + temperature, network and live FPS; name and PID have independent toggles.
 - **Fixed columns, bar-native font**: every metric has a fixed pixel width (scaled with font size), so values never shift or overlap; the default font matches the bar font.
-- **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus row.
+- **Focused-window FPS**: an OpenGL / Vulkan probe counts real presents, including Vulkan games under Steam / Proton. FPS is always the last item in the focus info.
 - **Process-tree aggregation**: the focused window's process plus Wine/Proton children and launchers.
 - **Global row**: CPU, package temperature, GPU, VRAM, temperature, clocks, power, disk throughput/busy/disk temperatures, memory, network and resolution.
 - **System overview popup**: left-click either row to open the system overview in the top-right (CPU / GPU / disk / memory / network / resolution).
 - **Configurable display**: right-click either row to choose which items each row shows, plus gap, font size, UI refresh interval and left/right dock.
-- **Network**: system-wide rate in the global row; the focus row sums TCP socket counters from `ss -tinp` for the focused process tree and never falls back to system-wide numbers.
+- **Network**: system-wide rate in the global info; the focus info sums TCP socket counters from `ss -tinp` for the focused process tree and never falls back to system-wide numbers.
 - **Temperatures**: CPU package, GPU and disk temperatures. These are device readings, not per-process shares.
-- **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus row is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input, and it always keeps FPS even if FPS is hidden in the bar settings.
+- **Fullscreen focus-only overlay**: when a fullscreen window covers the bar, only the focus info is shown in the top-right corner on its own Overlay layer. It does not reserve space or take input, and it always keeps FPS even if FPS is hidden in the bar settings.
 - **Yellow warnings**: any metric above its threshold gets a yellow background.
 - **Low overhead**: the daemon reads `/proc`, DRM fdinfo, hwmon and Hyprland IPC directly; no per-tick shell polling. Full `/proc` GPU discovery runs rarely, temperatures are cached for a second, and the daemon measures around 1% of one core.
 
 ## Requirements
 
-Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc, make and iproute2 (ss is used for per-process TCP in the focus row). Everything installs under the current user; no sudo.
+Omarchy (Hyprland + Omarchy shell), Python 3.10+, gcc, make and iproute2 (ss is used for per-process TCP in the focus info). Everything installs under the current user; no sudo.
 
 ```bash
 git clone https://github.com/seedcm/system-info.git
@@ -71,13 +71,13 @@ system-info status
 
 Two independent widgets:
 
-**Top-right: global row** (`seedcm.system-info-global`)
+**Top-right: global info** (`seedcm.system-info-global`)
 
 ```text
 󰘚 23% 51°  󰟽 68% 62°  󰋊 55.3M/s 4% 44°  󰍛 12.3G/30.8G  󰛳 ↓1.5M/s ↑234K/s  󰍹 3072×1920@165
 ```
 
-**Bottom-left: focus row** (`seedcm.system-info`)
+**Bottom-left: focus info** (`seedcm.system-info`)
 
 ```text
 󰣆 eldenring.exe  󰟷 4242  󰘚 343% 51°  󰟽 68% 62°  󰛳 ↓1.5M/s ↑234K/s  󰓅 118
@@ -85,7 +85,7 @@ Two independent widgets:
 
 - **Global row**: system CPU + package temperature, GPU + temperature, disk I/O + busy + disk temperature, memory used/total, network, resolution/refresh rate.
 - **Focus row**: focused-process name, PID, CPU + CPU temperature, GPU + GPU temperature, network and live FPS.
-- The focus row's network is per-process TCP only (see “Network scope”).
+- The focus info's network is per-process TCP only (see “Network scope”).
 - **Left-click either row**: open the system overview under the top-right row.
 - **Right-click either row / Super+Alt+P**: open the unified System Info panel (settings, overview and details).
 - All columns have fixed widths (scaled with font size), so values never shift or overflow.
@@ -110,6 +110,18 @@ Super+Alt+P opens the same System Info panel; right-clicking either row opens it
 - Detail entries cover the overview plus global/focus CPU, GPU, disk, memory, network, resolution, name, PID and FPS.
 - The separate “display settings” entry and duplicated settings rows are gone.
 
+### Layered shortcuts
+
+These work without opening the panel. Enter a layer, then press the function key:
+
+| Entry | Layer | Keys |
+| --- | --- | --- |
+| Super+Alt+1 | Focus info | 1 show · 2 name · 3 PID · 4 CPU · 5 GPU · 6 network · 7 FPS · G gap · F font · R refresh · D dock |
+| Super+Alt+2 | Global info | 1 merge · 2 order · 3 show · 4 CPU · 5 GPU · 6 disk · 7 memory · 8 network · 9 resolution · G gap · F font · R refresh · D dock |
+| Super+Alt+3 | Views | 1 overview · 2-7 global CPU/GPU/disk/memory/network/resolution · A-F focus name/PID/CPU/GPU/network/FPS |
+
+Esc leaves a layer. Super+Alt+P opens the visual panel and Super+Alt+C force-closes every view. The panel is split into Focus info / Global info / Views columns, with each row showing its current state and key.
+
 Merged two-line mode (focus on top shown):
 
 ![Merged rows](docs/merged.png)
@@ -132,7 +144,7 @@ omarchy bar set seedcm.system-info-global showMem false --json
 
 Each metric has its own threshold. When exceeded, its block turns yellow with dark text. Set a value to `0` to disable that warning.
 
-Each plugin reads thresholds from its own shell.json entry: `seedcm.system-info-global` for the global row, `seedcm.system-info` for the focus row.
+Each plugin reads thresholds from its own shell.json entry: `seedcm.system-info-global` for the global info, `seedcm.system-info` for the focus info.
 
 | Setting | Default | Plugin | Condition |
 | --- | ---: | --- | --- |
@@ -148,11 +160,11 @@ CPU temperature is the `coretemp` `Package id 0` package sensor and is device-wi
 | `warnMem` | 90 | global | system memory used % |
 | `warnTemp` | 80 | both | CPU / GPU / disk temperature, °C |
 | `warnDisk` | 90 | global | system disk busy % |
-| `warnNetMBps` | 0 | both | system network MiB/s; focus row uses focus TCP MiB/s; 0 = off |
+| `warnNetMBps` | 0 | both | system network MiB/s; focus info uses focus TCP MiB/s; 0 = off |
 | `warnFps` | 0 | focus | focused FPS below this value; 0 = off |
 
 ```bash
-# global row
+# global info
 omarchy bar set seedcm.system-info-global warnCpu 80
 omarchy bar set seedcm.system-info-global warnGpu 85
 omarchy bar set seedcm.system-info-global warnMem 85
@@ -160,7 +172,7 @@ omarchy bar set seedcm.system-info-global warnTemp 75
 omarchy bar set seedcm.system-info-global warnDisk 80
 omarchy bar set seedcm.system-info-global warnNetMBps 10
 
-# focus row
+# focus info
 omarchy bar set seedcm.system-info warnProcessCpu 250
 omarchy bar set seedcm.system-info warnGpu 85
 omarchy bar set seedcm.system-info warnTemp 75
@@ -172,15 +184,15 @@ Thresholds live in the plugin entry in `~/.config/omarchy/shell.json` and hot-re
 
 ### Fullscreen
 
-A fullscreen window normally covers the bar. The focus plugin then shows only the focus row in a small top-right overlay on its own `WlrLayer.Overlay` surface; the global row is hidden. FPS is always kept, even if it is hidden in the bar settings. It reserves no space and takes no input, and disappears when fullscreen ends.
+A fullscreen window normally covers the bar. The focus plugin then shows only the focus info in a small top-right overlay on its own `WlrLayer.Overlay` surface; the global info is hidden. FPS is always kept, even if it is hidden in the bar settings. It reserves no space and takes no input, and disappears when fullscreen ends.
 
 ![Fullscreen overlay](docs/fullscreen.png)
 
 ### Network scope
 
-The global row uses `/proc/net/dev`.
+The global info uses `/proc/net/dev`.
 
-The focus row does not use the system-wide number. It reads TCP socket `bytes_sent` / `bytes_received` from `ss -tinp`, sums only sockets owned by the focused process tree, and derives a rate from the delta. If there is no focused TCP socket, `ss` is unavailable, or access is denied, it shows `--` instead of falling back to the global rate.
+The focus info does not use the system-wide number. It reads TCP socket `bytes_sent` / `bytes_received` from `ss -tinp`, sums only sockets owned by the focused process tree, and derives a rate from the delta. If there is no focused TCP socket, `ss` is unavailable, or access is denied, it shows `--` instead of falling back to the global rate.
 
 Limitation: UDP / QUIC has no per-process byte counter here; TCP is covered. A socket shared by several processes is counted once under the first PID.
 
@@ -274,8 +286,8 @@ Restart the service after changing it.
 | GPU (NVIDIA) | `nvidia-smi` (utilisation, VRAM, temperature, clocks, power) and `nvidia-smi pmon` (per process) |
 | Memory | `/proc/meminfo`, `/proc/<pid>/status` |
 | Disk | `/proc/diskstats`, `/proc/<pid>/io`, `statvfs`, `nvme` / `drivetemp` hwmon |
-| Network | `ss -tinp` TCP counters per focused PID; `/proc/net/dev` for the global row |
-| Fullscreen overlay | The focus plugin's separate `WlrLayer.Overlay` PanelWindow (focus row only) |
+| Network | `ss -tinp` TCP counters per focused PID; `/proc/net/dev` for the global info |
+| Fullscreen overlay | The focus plugin's separate `WlrLayer.Overlay` PanelWindow (focus info only) |
 
 State file: `$XDG_RUNTIME_DIR/system-info/state.json`. Field reference: [docs/architecture.md](docs/architecture.md).
 
@@ -286,8 +298,8 @@ system-info doctor
 journalctl --user -u system-info -f
 ```
 
-- **No focus row**: `omarchy bar put seedcm.system-info --section left --after omarchy.workspaces`.
-- **No global row**: `omarchy bar put seedcm.system-info-global --section right --index 0`.
+- **No focus info**: `omarchy bar put seedcm.system-info --section left --after omarchy.workspaces`.
+- **No global info**: `omarchy bar put seedcm.system-info-global --section right --index 0`.
 - **Wrong placement**: `omarchy bar move seedcm.system-info --section left --after omarchy.workspaces` and `omarchy bar move seedcm.system-info-global --section right --index 0`.
 - **“Background service is not running”**: `systemctl --user start system-info`.
 - **FPS stays at `--`**:

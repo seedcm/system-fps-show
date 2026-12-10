@@ -8,8 +8,8 @@
   "resolution": "分辨率",
   "overview": "系统概览",
   "settings": "显示设置",
-  "globalRow": "整机行",
-  "focusRow": "焦点行",
+  "globalRow": "全局信息",
+  "focusRow": "焦点信息",
   "showCpu": "CPU",
   "showGpu": "GPU",
   "showDisk": "硬盘",
@@ -38,7 +38,7 @@
   "details": "详情",
   "shortcutHint": "Super+Alt+P 打开设置与详情面板 · ↑↓ 选择 · ←→ 调整 · Enter 执行 · Esc 关闭 · Super+Alt+C 强制关闭",
   "shortcutTitle": "系统信息快捷键",
-  "shortcutSubtitle": "↑↓ 选择 · ←→ 调整 · Enter 执行 · Esc 关闭",
+  "shortcutSubtitle": "↑↓ 选择 · ←→ 调整 · Tab 切换栏 · Enter 执行 · Esc 关闭",
   "shortcutExit": "Esc 关闭",
   "shortcutClick": "点击条目或背景关闭",
   "order": "顺序",
@@ -46,8 +46,11 @@
   "fpsLaunchHint": "FPS 需要以 system-info-launch 启动；Steam 启动选项填 system-info-launch %command%",
   "cores": "核",
   "coreSum": "核累计",
-  "keyboardHint": "↑↓ 选择 · ←→ 调整 · Enter 切换",
+  "keyboardHint": "↑↓ 选择 · ←→ 调整 · Tab 切换栏 · Enter 执行",
   "onLabel": "开",
   "offLabel": "关",
-  "pressEnter": "Enter"
+  "pressEnter": "Enter",
+  "focusInfo": "焦点信息",
+  "globalInfo": "全局信息",
+  "viewInfo": "信息查看"
 }

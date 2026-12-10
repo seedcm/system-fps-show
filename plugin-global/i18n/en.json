@@ -8,8 +8,8 @@
   "resolution": "Resolution",
   "overview": "System overview",
   "settings": "Display settings",
-  "globalRow": "Global row",
-  "focusRow": "Focus row",
+  "globalRow": "Global info",
+  "focusRow": "Focus info",
   "showCpu": "CPU",
   "showGpu": "GPU",
   "showDisk": "Disk",
@@ -38,7 +38,7 @@
   "details": "Details",
   "shortcutHint": "Super+Alt+P opens settings & details · ↑↓ select · ←→ adjust · Enter run · Esc close · Super+Alt+C force close",
   "shortcutTitle": "System Info shortcuts",
-  "shortcutSubtitle": "↑↓ select · ←→ adjust · Enter run · Esc close",
+  "shortcutSubtitle": "↑↓ select · ←→ adjust · Tab switch column · Enter run · Esc close",
   "shortcutExit": "Esc to close",
   "shortcutClick": "Click an item or the background to close",
   "order": "Order",
@@ -46,8 +46,11 @@
   "fpsLaunchHint": "FPS requires system-info-launch; set Steam launch options to system-info-launch %command%",
   "cores": "cores",
   "coreSum": "core sum",
-  "keyboardHint": "↑↓ select · ←→ adjust · Enter toggle",
+  "keyboardHint": "↑↓ select · ←→ adjust · Tab switch column · Enter run",
   "onLabel": "On",
   "offLabel": "Off",
-  "pressEnter": "Enter"
+  "pressEnter": "Enter",
+  "focusInfo": "Focus info",
+  "globalInfo": "Global info",
+  "viewInfo": "Views"
 }
