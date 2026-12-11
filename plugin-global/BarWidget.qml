@@ -309,6 +309,11 @@ BarWidget {
     }
   }
 
+  function panelEntries(column) {
+    var columns = root.panelColumns()
+    return columns[Math.max(0, Math.min(2, column))] || []
+  }
+
   function panelSelection(column) {
     if (column === 0) return root.panelFocusIndex
     if (column === 1) return root.panelGlobalIndex
